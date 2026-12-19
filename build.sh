@@ -2,7 +2,7 @@
 # Build one Sonarr package per architecture:
 #   1. download the Sonarr release matching package/manifest's version
 #      (checked against the SHA-256 that GitHub publishes for each asset),
-#   2. compile the gateway proxy,
+#   2. compile the shared gateway (gateway-fygoos, pinned in src/go.mod),
 #   3. pack with fnpack, then fix file modes (fnpack on Windows packs scripts
 #      as 0666).
 #   FNPACK=/path/to/fnpack ./build.sh   ->  dist/sonarr-arm64.fpk, dist/sonarr-x86.fpk
@@ -62,7 +62,8 @@ UpdateMethodMessage=Updates come with new versions of the FygoOS package in the 
 Branch=main
 INFO
   (cd src && CGO_ENABLED=0 GOOS=linux GOARCH=$goarch \
-    go build -trimpath -ldflags="-s -w" -o "../$stage/app/bin/gateway" .)
+    go build -trimpath -ldflags="-s -w" -o "../$stage/app/bin/gateway" \
+    github.com/ValentinDoche/gateway-fygoos/cmd/gateway)
 
   (cd "$stage" && "$FNPACK" build --nosign)
   mv "$stage"/*.fpk "dist/sonarr-$platform.fpk"

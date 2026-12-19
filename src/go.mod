@@ -1,3 +1,7 @@
 module sonarr-fygoos
 
-go 1.27
+go 1.24
+
+tool github.com/ValentinDoche/gateway-fygoos/cmd/gateway
+
+require github.com/ValentinDoche/gateway-fygoos v1.0.0 // indirect

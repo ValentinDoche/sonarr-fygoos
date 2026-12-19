@@ -15,7 +15,7 @@
 - **Opens in a FygoOS window** through the system gateway: no port to open, FygoOS login required, then Sonarr's own login.
 - **API for other apps on the NAS** at `http://127.0.0.1:<port>`, always on.
 - **Optional external access** on the same port, for other devices, remote access or a reverse proxy, and the choice to open the desktop icon in a FygoOS window or a new browser tab. Changes apply within 5 seconds.
-- **No Docker**: the official Sonarr release plus a small gateway proxy. One package per architecture (ARM64, x86-64).
+- **No Docker**: the official Sonarr release plus the shared FygoOS gateway. One package per architecture (ARM64, x86-64).
 - **Follows the FygoOS theme** when Sonarr's theme is on **Auto** (the default).
 - **Data in a `Sonarr` shared folder**, visible in Files.
 - **Updates through the package**: Sonarr's built-in updater is replaced by the App Center. New Sonarr releases are detected automatically and shipped as new packages.
@@ -53,11 +53,11 @@ The script downloads the Sonarr release set in `build.sh` (`SONARR_VERSION`; the
 
 ## How it works
 
-Sonarr can't listen on a Unix socket, which the FygoOS gateway needs. So Sonarr listens on `127.0.0.1:48989` with URL base `/app/sonarr`, and the gateway proxy (`src/`) forwards to it from the gateway socket and from the chosen port. Sonarr itself is never exposed directly.
+Sonarr can't listen on a Unix socket, which the FygoOS gateway needs. So Sonarr listens on `127.0.0.1:48989` with URL base `/app/sonarr`, and the shared gateway ([gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos)) forwards to it from the gateway socket and from the chosen port. Sonarr itself is never exposed directly.
 
 | Path | Content |
 |---|---|
-| `src/` | Gateway proxy (Go). Streams responses and passes WebSockets for Sonarr's live updates. |
+| `src/go.mod` | Pins the [gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos) version that `build.sh` compiles. |
 | `package/manifest` | App metadata. |
 | `package/cmd/` | Lifecycle scripts. `main` starts, stops and checks Sonarr and the proxy; the callbacks save the settings; uninstall can delete Sonarr's data. |
 | `package/wizard/` | Install, settings and uninstall forms. |
@@ -66,4 +66,4 @@ Sonarr can't listen on a Unix socket, which the FygoOS gateway needs. So Sonarr 
 
 ## Credits
 
-[Sonarr](https://github.com/Sonarr/Sonarr) by the Sonarr team, GPL-3.0. This package ships the unmodified official release; its source is at https://github.com/Sonarr/Sonarr. The icon is Sonarr's. This repository adds the FygoOS packaging and the gateway proxy.
+[Sonarr](https://github.com/Sonarr/Sonarr) by the Sonarr team, GPL-3.0. This package ships the unmodified official release; its source is at https://github.com/Sonarr/Sonarr. The icon is Sonarr's. This repository adds the FygoOS packaging.
