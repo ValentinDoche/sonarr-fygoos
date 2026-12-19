@@ -1,0 +1,18 @@
+[
+  {
+    "stepTitle": "Uninstall Sonarr",
+    "items": [
+      {
+        "type": "radio",
+        "field": "wizard_delete_data",
+        "label": "Sonarr data",
+        "helpText": "Your series, settings, database and backups.",
+        "initValue": "false",
+        "options": [
+          { "label": "Keep it for a future reinstall", "value": "false" },
+          { "label": "Delete it (cannot be undone)", "value": "true" }
+        ]
+      }
+    ]
+  }
+]

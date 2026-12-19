@@ -1,0 +1,15 @@
+appname=sonarr
+version=4.0.20-1
+display_name=Sonarr
+desc=Smart PVR for TV shows: Sonarr watches for new episodes, grabs them through your download client, then renames and sorts them into your library. Using a reverse proxy? Turn on External access in the app settings.
+source=thirdparty
+platform=all
+maintainer=Sonarr
+maintainer_url=https://sonarr.tv
+distributor=ValentinD
+desktop_uidir=ui
+desktop_applaunchname=sonarr.main
+checkport=false
+ctl_stop=true
+disable_authorization_path=false
+changelog=First release: Sonarr 4.0.20.3014, native, in a FygoOS window that follows the NAS theme.

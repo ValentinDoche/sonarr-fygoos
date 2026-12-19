@@ -1,0 +1,15 @@
+{
+  ".url": {
+    "sonarr.main": {
+      "title": "Sonarr",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/sonarr",
+      "gatewaySocket": "app.sock",
+      "url": "/app/sonarr/",
+      "allUsers": false,
+      "control": { "accessPerm": "readonly" }
+    }
+  }
+}
