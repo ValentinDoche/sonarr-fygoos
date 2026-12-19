@@ -34,6 +34,7 @@ start_gateway() {
   pid_of gateway >/dev/null && return 0
   nohup "${TRIM_APPDEST}/bin/gateway" -socket "${TRIM_APPDEST}/app.sock" \
     -prefix /app/sonarr -target "127.0.0.1:${SONARR_PORT}" -settings "${SETTINGS}" \
+    -csp enforce -csp-extra "worker-src 'self' blob:" \
     -theme -unavailable "Sonarr is starting, try again in a few seconds." \
     >> "${TRIM_PKGVAR}/gateway.log" 2>&1 &
   echo $! > "${TRIM_PKGVAR}/gateway.pid"
