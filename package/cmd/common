@@ -7,12 +7,22 @@ SETTINGS="${TRIM_PKGVAR}/settings"
 # Show a message to the user and abort.
 fail() { echo "$1" > "$TRIM_TEMP_LOGFILE"; exit 1; }
 
+# The package holds Sonarr and the gateway for both architectures.
+arch() {
+  case "$(uname -m)" in
+    aarch64|arm64) echo arm64 ;;
+    x86_64|amd64)  echo amd64 ;;
+  esac
+}
+SONARR_BIN="${TRIM_APPDEST}/sonarr-$(arch)/bin/Sonarr"
+GATEWAY_BIN="${TRIM_APPDEST}/bin/gateway-$(arch)"
+
 # Print the PID of a component if it is running and really is our binary.
 pid_of() {
   local pid exe
   case "$1" in
-    sonarr)  exe="${TRIM_APPDEST}/sonarr/bin/Sonarr" ;;
-    gateway) exe="${TRIM_APPDEST}/bin/gateway" ;;
+    sonarr)  exe="$SONARR_BIN" ;;
+    gateway) exe="$GATEWAY_BIN" ;;
   esac
   pid="$(head -n 1 "${TRIM_PKGVAR}/$1.pid" 2>/dev/null | tr -d '[:space:]')"
   [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1

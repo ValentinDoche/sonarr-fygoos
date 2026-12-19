@@ -5,7 +5,7 @@
 #   tests/integration.sh [package.fpk]
 set -u
 APP=sonarr PREFIX=/app/sonarr PORT=18989 SHARE=Sonarr OK="200|302" # 302: Sonarr login redirect
-PKG="${1:-dist/sonarr-x86.fpk}"
+PKG="${1:-dist/sonarr.fpk}"
 W="$(mktemp -d)"
 fails=0
 

@@ -15,7 +15,7 @@
 - **Opens in a FygoOS window** through the system gateway: no port to open, FygoOS login required, then Sonarr's own login.
 - **API for other apps on the NAS** at `http://127.0.0.1:<port>`, always on.
 - **Optional external access** on the same port, for other devices, remote access or a reverse proxy, and the choice to open the desktop icon in a FygoOS window or a new browser tab. Changes apply within 5 seconds.
-- **No Docker**: the official Sonarr release plus the shared FygoOS gateway. One package per architecture (ARM64, x86-64).
+- **No Docker**: the official Sonarr release plus the shared FygoOS gateway. One package for ARM64 and x86-64.
 - **Follows the FygoOS theme** when Sonarr's theme is on **Auto** (the default).
 - **Data in a `Sonarr` shared folder**, visible in Files.
 - **Updates through the package**: Sonarr's built-in updater is replaced by the App Center. New Sonarr releases are detected automatically and shipped as new packages.
@@ -23,7 +23,7 @@
 
 ## Install
 
-1. Download `sonarr-arm64.fpk` or `sonarr-x86.fpk` from the [latest release](../../releases/latest), or [build it](#build).
+1. Download `sonarr.fpk` from the [latest release](../../releases/latest), or [build it](#build).
 2. In FygoOS, open **App Center → Manual install** and pick the file. The package is unsigned, so FygoOS shows a warning.
 3. In **App Settings**, give Sonarr access to your TV library and download folders.
 4. Open **Sonarr** from the desktop and set up a login.
@@ -55,7 +55,7 @@ Requirements: Go, Python 3, curl and [fnpack](https://developer.fnnas.com/docs/c
 FNPACK=/path/to/fnpack ./build.sh
 ```
 
-The script downloads the Sonarr release set in `build.sh` (`SONARR_VERSION`; the manifest holds its first three parts, as fnpack requires), checks each archive against the SHA-256 published by GitHub, compiles the gateway and packs `dist/sonarr-arm64.fpk` and `dist/sonarr-x86.fpk` (unsigned, for local install).
+The script downloads the Sonarr release set in `build.sh` (`SONARR_VERSION`; the manifest holds its first three parts, as fnpack requires), checks each archive against the SHA-256 published by GitHub, compiles the gateway and packs `dist/sonarr.fpk` for both architectures (unsigned, for local install).
 
 ## How it works
 

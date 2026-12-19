@@ -1,4 +1,5 @@
 dist/
 .cache/
-.build/
 *.fpk
+package/app/bin/
+package/app/sonarr-*/

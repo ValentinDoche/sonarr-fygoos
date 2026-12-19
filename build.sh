@@ -1,11 +1,11 @@
 #!/bin/bash
-# Build one Sonarr package per architecture:
-#   1. download the Sonarr release matching package/manifest's version
+# Build sonarr.fpk, one package for ARM64 and x86-64:
+#   1. download the Sonarr releases matching package/manifest's version
 #      (checked against the SHA-256 that GitHub publishes for each asset),
 #   2. compile the shared gateway (gateway-fygoos, pinned in src/go.mod),
 #   3. pack with fnpack, then fix file modes (fnpack on Windows packs scripts
 #      as 0666).
-#   FNPACK=/path/to/fnpack ./build.sh   ->  dist/sonarr-arm64.fpk, dist/sonarr-x86.fpk
+#   FNPACK=/path/to/fnpack ./build.sh   ->  dist/sonarr.fpk
 set -e
 cd "$(dirname "$0")"
 FNPACK="${FNPACK:-fnpack}"
@@ -24,9 +24,10 @@ mkdir -p "$CACHE" dist
 [ -f "$CACHE/release.json" ] || curl -fsSL \
   "https://api.github.com/repos/Sonarr/Sonarr/releases/tags/v$VERSION" -o "$CACHE/release.json"
 
-for pair in arm64:arm x64:x86; do
-  upstream="${pair%%:*}" platform="${pair##*:}"
-  goarch="$upstream"; [ "$goarch" = x64 ] && goarch=amd64
+rm -rf package/app/bin package/app/sonarr-*
+mkdir -p package/app/bin
+for pair in arm64:arm64 x64:amd64; do
+  upstream="${pair%%:*}" arch="${pair##*:}"
   file="Sonarr.main.$VERSION.linux-$upstream.tar.gz"
 
   if [ ! -f "$CACHE/$file" ]; then
@@ -43,32 +44,25 @@ PY
   [ -n "$digest" ] || { echo "No digest for $file" >&2; exit 1; }
   echo "$digest  $CACHE/$file" | sha256sum -c --quiet -
 
-  # Stage a copy of the package for this architecture.
-  stage=".build/$platform"
-  rm -rf "$stage" && mkdir -p "$stage"
-  cp -r package/. "$stage/"
-  sed -i "s/^platform=.*/platform=$platform/" "$stage/manifest"
-  mkdir -p "$stage/app/bin"
   # Sonarr reads ../package_info only when it runs from a folder named bin.
-  mkdir -p "$stage/app/sonarr"
-  tar -xzf "$CACHE/$file" -C "$stage/app/sonarr"
-  mv "$stage/app/sonarr/Sonarr" "$stage/app/sonarr/bin"
+  dir="package/app/sonarr-$arch"
+  mkdir -p "$dir"
+  tar -xzf "$CACHE/$file" -C "$dir"
+  mv "$dir/Sonarr" "$dir/bin"
   # Sonarr shows this instead of its own updater.
-  cat > "$stage/app/sonarr/package_info" <<INFO
+  cat > "$dir/package_info" <<INFO
 PackageVersion=$VERSION ($PKG_VERSION)
 PackageAuthor=[ValentinD](https://github.com/ValentinDoche/sonarr-fygoos)
 UpdateMethod=External
 UpdateMethodMessage=Updates come with new versions of the FygoOS package in the App Center.
 Branch=main
 INFO
-  (cd src && CGO_ENABLED=0 GOOS=linux GOARCH=$goarch \
-    go build -trimpath -ldflags="-s -w" -o "../$stage/app/bin/gateway" \
+  (cd src && CGO_ENABLED=0 GOOS=linux GOARCH=$arch \
+    go build -trimpath -ldflags="-s -w" -o "../package/app/bin/gateway-$arch" \
     github.com/ValentinDoche/gateway-fygoos/cmd/gateway)
-
-  (cd "$stage" && "$FNPACK" build --nosign)
-  mv "$stage"/*.fpk "dist/sonarr-$platform.fpk"
-  [ "$platform" = arm ] && mv "dist/sonarr-arm.fpk" "dist/sonarr-arm64.fpk"
 done
-for f in dist/sonarr-arm64.fpk dist/sonarr-x86.fpk; do python -I tools/fixperms.py "$f"; done
-rm -rf .build
-echo "Built dist/sonarr-arm64.fpk and dist/sonarr-x86.fpk (Sonarr $VERSION)"
+
+(cd package && "$FNPACK" build --nosign)
+mv package/*.fpk dist/sonarr.fpk
+python -I tools/fixperms.py dist/sonarr.fpk
+echo "Built dist/sonarr.fpk (Sonarr $VERSION)"
