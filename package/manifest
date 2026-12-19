@@ -12,4 +12,4 @@ desktop_applaunchname=sonarr.main
 checkport=false
 ctl_stop=true
 disable_authorization_path=false
-changelog=First release: Sonarr 4.0.20.3014, native, in a FygoOS window that follows the NAS theme.
+changelog=First release: Sonarr 4.0.20.3014, native, in a FygoOS window that follows the NAS theme. Hardened gateway: Content-Security-Policy in the FygoOS window, client address set by the gateway, connections closed when External access is turned off.
