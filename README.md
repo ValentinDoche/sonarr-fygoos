@@ -37,6 +37,12 @@ The desktop window uses the FygoOS gateway at `/app/sonarr/`, so it needs no por
 
 Sonarr's URL base is `/app/sonarr`; requests without it get it added, so `http://<NAS IP>:<port>/` works too.
 
+### Security
+
+- The FygoOS window runs on the FygoOS origin: a flaw in Sonarr's web UI could act with your FygoOS session. Sonarr shows third-party content (indexer and metadata results), so a separate origin is safer: turn on External access and open Sonarr in a new browser tab, or use a reverse proxy on its own subdomain with HTTPS. The gateway also enforces a Content-Security-Policy that blocks injected scripts, which reduces but does not remove the risk.
+- The new browser tab is plain HTTP. Beyond your LAN, put HTTPS in front with a reverse proxy.
+- Sonarr's `config.xml` (with its API key) and database are in the `Sonarr` shared folder: anyone who can open that folder in Files can read them.
+
 ## Updates
 
 Sonarr normally updates itself. Here the package sets the update mechanism to external, so Sonarr shows that updates come from the App Center. A GitHub workflow checks for new Sonarr releases every 8 hours and opens an issue when one is out.
