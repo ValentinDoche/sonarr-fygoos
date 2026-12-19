@@ -6,7 +6,7 @@ start_sonarr() {
   port_in_use "$SONARR_PORT" && fail "Port $SONARR_PORT is already used on the NAS; Sonarr needs it internally."
   local data; data="$(data_dir)"
   # First start: no browser, updates come with the package.
-  [ -f "$data/config.xml" ] || cat > "$data/config.xml" <<XML
+  [ -f "$data/config.xml" ] || safe_write "$data/config.xml" <<XML || fail "Cannot write $data/config.xml."
 <Config>
   <LaunchBrowser>False</LaunchBrowser>
   <UpdateMechanism>External</UpdateMechanism>
@@ -57,6 +57,7 @@ stop_one() {
 case "$1" in
   start)
     mkdir -p "${TRIM_PKGVAR}"
+    drop_symlinks "${TRIM_PKGVAR}/gateway.log" "${TRIM_PKGVAR}/sonarr.out"
     start_sonarr
     start_gateway
     ;;

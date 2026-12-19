@@ -30,6 +30,27 @@ data_dir() {
   echo "${TRIM_PKGVAR}"
 }
 
+# Write stdin to a file through a temporary file in the same folder, then
+# rename it, so a symlink planted in its place is replaced, never followed.
+# Refuses a symlink; writes in place if the folder is not writable.
+safe_write() {
+  local dest="$1" tmp
+  [ -L "$dest" ] && return 1
+  tmp="$(mktemp "${dest}.XXXXXX" 2>/dev/null)" || { cat > "$dest"; return; }
+  if cat > "$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$dest"; then
+    return 0
+  fi
+  rm -f "$tmp"
+  return 1
+}
+
+# Logs are appended to: drop a symlink planted in their place.
+drop_symlinks() {
+  local f
+  for f in "$@"; do [ -L "$f" ] && rm -f "$f"; done
+  return 0
+}
+
 setting() { sed -n "s/^$1=//p" "${SETTINGS}" 2>/dev/null; }
 
 port_in_use() {
@@ -48,7 +69,7 @@ write_entry() {
   else
     open="\"type\": \"iframe\", \"protocol\": \"\", \"gatewayPrefix\": \"/app/sonarr\", \"gatewaySocket\": \"app.sock\", \"url\": \"/app/sonarr/\""
   fi
-  cat > "${TRIM_APPDEST}/ui/config" <<JSON || fail "Cannot update the desktop entry."
+  safe_write "${TRIM_APPDEST}/ui/config" <<JSON || fail "Cannot update the desktop entry."
 {
   ".url": {
     "sonarr.main": {
@@ -82,7 +103,7 @@ write_settings() {
   fi
 
   mkdir -p "${TRIM_PKGVAR}" \
-    && printf 'port_access=%s\nport=%s\nopen_mode=%s\n' "$access" "$port" "$mode" > "${SETTINGS}" \
+    && printf 'port_access=%s\nport=%s\nopen_mode=%s\n' "$access" "$port" "$mode" | safe_write "${SETTINGS}" \
     || fail "Cannot write ${SETTINGS}."
   write_entry
 }
