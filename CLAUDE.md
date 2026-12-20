@@ -1,0 +1,77 @@
+# sonarr-fygoos
+
+Sonarr packaged for FygoOS (fnOS), native, no Docker. Repo https://github.com/ValentinDoche/sonarr-fygoos, branch `main`. Follows the common package base (`../CLAUDE.md`), restated here with this project's values.
+
+## Conventions
+
+- English everywhere (code, commits, README, package texts). One commit per feature. No Co-Authored-By or other attribution line.
+- LF line endings (scripts in CRLF break on the NAS). On Windows, Python writes with `newline='\n'`, `encoding='utf-8'`.
+- Downloads of upstream releases need no confirmation. Push only when asked. Releases only through CI: push tag `v<manifest version>`; `.github/workflows/release.yml` lints, builds, runs `tests/integration.sh` and publishes `dist/sonarr.fpk` only if everything passes (see `../CLAUDE.md`).
+- Never change the gateway-fygoos sources from here; report what the gateway lacks.
+- `.gitignore`: `dist/`, `.cache/`, `.build/` (staging), `*.fpk`.
+
+## Manifest
+
+- `appname=sonarr`, `version=<Sonarr x.y.z>-<r>` (currently `4.0.20-1`). Sonarr's version has four parts: the full one is `SONARR_VERSION` in `build.sh`, which checks they match.
+- `maintainer=Sonarr`, `maintainer_url=https://sonarr.tv`, `distributor=ValentinD`.
+- `checkport=false`, no `service_port`, `ctl_stop=true`, `platform=all` (one package, ARM64 + x86-64 runtimes).
+- `desc`: one sentence. No reverse proxy note (no special settings needed). No category.
+
+## Upstream binary
+
+- `build.sh` downloads `Sonarr.main.<version>.linux-{arm64,x64}.tar.gz` from the GitHub release `v<version>`, verifies each against the asset `digest` of the GitHub API (`.cache/<version>/release.json`), caches them in `.cache/<version>`. License copied to `app/licenses/Sonarr-LICENSE.md`.
+- Built-in updater off: `package_info` (`UpdateMethod=External`) next to the `bin` folder, plus `UpdateMechanism=External` in config and env. `/api/v3/system/status` shows `packageUpdateMechanism: external`.
+- `.github/workflows/check-upstream.yml`: every 8 h from midnight Paris (`0 23,7,15 * * *`), opens an issue assigned to the owner when `Sonarr/Sonarr` has a newer release (deduplicated by title).
+
+## Access: socket, port, External access, Window / New tab
+
+- Sonarr listens on `127.0.0.1:48989` with URL base `/app/sonarr`. The gateway (gateway-fygoos command, pinned in `src/go.mod`, v1.1.2) listens on `${TRIM_APPDEST}/app.sock` and on the chosen port (default 8989): `127.0.0.1` when External access is off, all addresses otherwise. Settings re-read every 5 s.
+- Gateway flags: `-theme`, `-csp enforce -csp-extra "worker-src 'self' blob:"`, `-unavailable "Sonarr is starting, try again in a few seconds."`.
+- `$TRIM_PKGVAR/settings`: `port_access=`, `port=`, `open_mode=window|tab`, written by `write_settings` (`cmd/common`) from `install_callback` and `config_callback`. Port checked: 1024-65535, not 48989, free unless already held by our gateway.
+- `write_entry` rewrites `${TRIM_APPDEST}/ui/config`: gateway iframe (`gatewayPrefix=/app/sonarr`, `gatewaySocket=app.sock`) or, with External access + `open_mode=tab`, `"type":"url","protocol":"http","port":"<port>","url":"/app/sonarr/"`. `upgrade_callback` calls it again.
+- `safe_write` for every file the scripts write (temp file + `mv -f`, refuses symlinks).
+- Admin-only desktop entry (`allUsers:false`, `accessPerm:readonly`).
+
+## Forms
+
+- `wizard/install`: short `tips`, switch `wizard_port_access`, text `wizard_port`.
+- `wizard/config`: `wizard_port` ("Other apps on the NAS can use Sonarr's API at http://127.0.0.1:<port>."), switch `wizard_port_access` ("Lets other devices reach Sonarr on this port."), radio `wizard_open_mode` "Desktop icon opens".
+- `wizard/uninstall`: keep / delete data.
+- Short plain helpText, no HTML entities, no over-explaining.
+
+## Data
+
+- Shared folder `Sonarr` (`config/resource` `data-share`, rw for `sonarr`): `config.xml`, `sonarr.db`, logs, backups, MediaCover. `data_dir` splits `TRIM_DATA_SHARE_PATHS` with `IFS=: read -ra`, falls back to `TRIM_PKGVAR`.
+- `TRIM_PKGVAR`: `settings`, PID files, `gateway.log`, `sonarr.out`.
+- `disable_authorization_path=false`: Sonarr reads and writes the user's TV and download folders (access granted in App Settings).
+
+## Build
+
+```bash
+FNPACK=/d/Projects/NAS/fpk/tools/fnpack.exe bash build.sh
+```
+
+Output `dist/sonarr.fpk` (~200 MB). `tools/fixperms.py` sets root owner, 0755 for `cmd/*` and `bin/`, 0644 otherwise, strips CRLF from `cmd/*`.
+
+## Tests
+
+- `tests/integration.sh [fpk]` (default `dist/sonarr.fpk`; `APP=sonarr PREFIX=/app/sonarr PORT=18989 SHARE=Sonarr OK="200|302"`). Run it in WSL before tagging: `MSYS_NO_PATHCONV=1 wsl -d Debian --cd /mnt/d/Projects/NAS/fpk/sonarr-fygoos -- bash tests/integration.sh`. CI runs it too.
+- Manual checks: `/app/sonarr/api/v3/system/status` (API key from `config.xml`) shows `urlBase: /app/sonarr`, `packageUpdateMechanism: external`; `ss -ltn` shows Sonarr on `127.0.0.1:48989` only.
+- CSP: test pages in headless Chrome from Windows on the WSL port, first with `-csp report`, and look for `csp` lines in `gateway.log`.
+- `curl -m 5` everywhere; `pkill -x`, never `pkill -f` with a pattern contained in the command. Clean up processes you start.
+- Final test on nas01 by the user before a release.
+
+## README
+
+Icon, title, one sentence, release badge only, screenshots provided by the user (rename the file when a screenshot changes). Sections: Features, Install, Port and external access, Updates, Build, How it works, Credits.
+
+## Project specifics
+
+- **Layout**: one package with both runtimes, `app/sonarr-{arm64,amd64}/bin/` (the release's `Sonarr/` folder renamed) and `app/sonarr-<arch>/package_info`, gateways `app/bin/gateway-{arm64,amd64}`. `cmd/common` picks with `arch()` (`uname -m`); `pid_of` checks `/proc/<pid>/exe` against the right binary.
+- **Runs from a folder named `bin`**: Sonarr reads `../package_info` only then, which sets the external update mechanism and the package version shown in System → Status.
+- **Env vars** (prefix `SONARR__`: `SONARR__LOG__CONSOLEFORMAT` and the `Sonarr:Server`, `Sonarr:App`, `Sonarr:Update` sections in the binaries; port, bind address and URL base verified at runtime, they are not written to `config.xml`): `SONARR__SERVER__BINDADDRESS=127.0.0.1`, `SONARR__SERVER__PORT=48989`, `SONARR__SERVER__URLBASE=/app/sonarr`, `SONARR__APP__LAUNCHBROWSER=false`, `SONARR__UPDATE__MECHANISM=External`, `SONARR__UPDATE__AUTOMATICALLY=false`. Started with `-nobrowser -data=<share>`.
+- **First `config.xml`** (seeded with `safe_write` if missing): `LaunchBrowser=False`, `UpdateMechanism=External`, `AnalyticsEnabled=False`.
+- **ICU**: `cmd/main` sets `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` when `libicuuc.so.*` is missing (checked with `compgen -G`); Sonarr works in that mode.
+- **CSP**: `-csp enforce -csp-extra "worker-src 'self' blob:"`: Sonarr starts a blob worker; no other violation in report mode.
+- **API v3**. Sonarr asks for an authentication method on first launch; its `AllowedHosts` setting, if filled, must include every host used (FygoOS host for the window, `127.0.0.1` for the other apps).
+- **Update procedure**: set `SONARR_VERSION` in `build.sh` and `version=<first three parts>-1`, build (downloads and verifies), test in WSL, user test on nas01, release.
