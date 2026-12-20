@@ -1,7 +1,7 @@
 appname=sonarr
 version=4.0.20-1
 display_name=Sonarr
-desc=Smart PVR for TV shows: Sonarr watches for new episodes, grabs them through your download client, then renames and sorts them into your library. Using a reverse proxy? Turn on External access in the app settings.
+desc=<p>Smart PVR for TV shows: finds new episodes, grabs them and sorts them into your library.</p><p><a href="https://github.com/ValentinDoche/sonarr-fygoos">Package repository</a></p>
 source=thirdparty
 platform=all
 maintainer=Sonarr
