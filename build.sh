@@ -24,8 +24,8 @@ mkdir -p "$CACHE" dist
 [ -f "$CACHE/release.json" ] || curl -fsSL \
   "https://api.github.com/repos/Sonarr/Sonarr/releases/tags/v$VERSION" -o "$CACHE/release.json"
 
-rm -rf package/app/bin package/app/sonarr-*
-mkdir -p package/app/bin
+rm -rf package/app/bin package/app/sonarr-* package/app/licenses
+mkdir -p package/app/bin package/app/licenses
 for pair in arm64:arm64 x64:amd64; do
   upstream="${pair%%:*}" arch="${pair##*:}"
   file="Sonarr.main.$VERSION.linux-$upstream.tar.gz"
@@ -49,6 +49,7 @@ PY
   mkdir -p "$dir"
   tar -xzf "$CACHE/$file" -C "$dir"
   mv "$dir/Sonarr" "$dir/bin"
+  cp "$dir/bin/LICENSE.md" package/app/licenses/Sonarr-LICENSE.md
   # Sonarr shows this instead of its own updater.
   cat > "$dir/package_info" <<INFO
 PackageVersion=$VERSION ($PKG_VERSION)

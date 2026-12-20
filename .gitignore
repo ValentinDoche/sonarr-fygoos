@@ -3,3 +3,4 @@ dist/
 *.fpk
 package/app/bin/
 package/app/sonarr-*/
+package/app/licenses/
