@@ -4,7 +4,7 @@
     "items": [
       {
         "type": "tips",
-        "helpText": "After the install, open App Settings, Accessible files, and give Sonarr access to your TV and download folders. Then open Sonarr and set up a login."
+        "helpText": "After the install, open System Settings, Apps, Sonarr, Accessible files, and give Sonarr access to your TV and download folders. Then open Sonarr and set up a login."
       },
       {
         "type": "text",
@@ -24,7 +24,7 @@
         "type": "switch",
         "field": "wizard_port_access",
         "label": "External access",
-        "helpText": "Lets other devices on your network open Sonarr. You can turn it on later in App Settings."
+        "helpText": "Lets other devices on your network open Sonarr. You can turn it on later in System Settings, Apps, Sonarr."
       }
     ]
   }
