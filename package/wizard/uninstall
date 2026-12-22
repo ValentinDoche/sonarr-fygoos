@@ -6,7 +6,7 @@
         "type": "radio",
         "field": "wizard_delete_data",
         "label": "Sonarr data",
-        "helpText": "Your series, settings, database and backups.",
+        "helpText": "Deleting empties the Sonarr shared folder: settings, database, backups and any file you put in it. Episodes in other folders are kept.",
         "initValue": "false",
         "options": [
           { "label": "Keep it for a future reinstall", "value": "false" },

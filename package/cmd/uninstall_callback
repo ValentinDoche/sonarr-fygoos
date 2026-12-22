@@ -1,11 +1,44 @@
 #!/bin/bash
 # Delete Sonarr's data (settings, database, backups) only if the user asked to.
 . "$(dirname "$0")/common"
+
+# Tell the user, but let the uninstall go on: what FygoOS does with an error
+# code here is not known.
+report() {
+  echo "$1"
+  [ -n "${TRIM_TEMP_LOGFILE:-}" ] && echo "$1" >> "$TRIM_TEMP_LOGFILE"
+  return 0
+}
+
+# Is this resolved path a data folder of this package? $1: var or share.
+deletable() {
+  case "$2" in /vol*/?*|/var/apps/?*) ;; *) return 1 ;; esac
+  case "$1:$2" in
+    share:*/Sonarr|var:*/sonarr|var:*/sonarr/var) return 0 ;;
+  esac
+  return 1
+}
+
+# Empty a folder. The path is resolved first: find does not follow a symlink,
+# and the checks must apply to the folder that is really emptied.
+empty_dir() { # var or share, path
+  local real
+  real="$(readlink -f -- "$2")"
+  if [ -z "$real" ] || [ ! -d "$real" ] || ! deletable "$1" "$real"; then
+    report "Sonarr data not deleted: '$2' (${real:-not found}) is not a Sonarr data folder. Delete it in Files if you no longer need it."
+  elif ! find "$real" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +; then
+    report "Some Sonarr data could not be deleted in $real. Delete it in Files."
+  fi
+}
+
 if [ "${wizard_delete_data:-false}" = "true" ]; then
-  for d in "${TRIM_PKGVAR}" "$(data_dir)"; do
-    case "$d" in
-      /vol*|/var/apps/*) find "$d" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ;;
-    esac
-  done
+  data="$(data_dir)"
+  empty_dir var "${TRIM_PKGVAR}"
+  # Without the shared folder, data_dir falls back to TRIM_PKGVAR.
+  if [ "$data" = "${TRIM_PKGVAR}" ]; then
+    report "Sonarr shared folder not found: nothing was deleted there. If it still exists, delete it in Files."
+  else
+    empty_dir share "$data"
+  fi
 fi
 exit 0

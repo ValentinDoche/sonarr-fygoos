@@ -147,4 +147,68 @@ check stop 0 "$(cmd main stop)"
 check "status after stop" 3 "$(cmd main status)"
 check "socket removed" no "$([ -e "$W/app/app.sock" ] && echo yes || echo no)"
 
+# ---- Uninstall: keep or delete the data --------------------------------------
+# uninstall_callback only deletes in /vol* and /var/apps. The test runs a copy
+# where these two are moved to $U, so nothing outside $U can be deleted.
+U="$W/uninstall"
+UVAR="$U/vol1/@appdata/sonarr" USHARE="$U/vol1/@appshare/Sonarr"
+mkdir "$W/un" && cp "$W/pkg/cmd/common" "$W/un/common"
+sed "s#/vol\*/?\*|/var/apps/?\*)#$U/vol*/?*|$U/var/apps/?*)#" "$W/pkg/cmd/uninstall_callback" > "$W/un/uninstall_callback"
+check "uninstall: paths moved in the test copy" 1 "$(grep -cF "$U/vol*/?*|$U/var/apps/?*)" "$W/un/uninstall_callback")"
+uninstall_setup() { # fresh data folders, the links to them, a TV folder
+  rm -rf "$W/uninstall"
+  mkdir -p "$UVAR" "$USHARE/Backups" "$U/vol1/TV" "$U/home/Sonarr" "$U/home/sonarr" \
+    "$U/var/apps/sonarr/shares" "$U/tv-link" "$U/bin"
+  touch "$UVAR/settings" "$USHARE/sonarr.db" "$USHARE/.hidden" "$USHARE/Backups/b.zip" \
+    "$U/vol1/TV/episode.mkv" "$U/home/Sonarr/episode.mkv" "$U/home/sonarr/file"
+  ln -s "$U/vol1/TV" "$USHARE/tv"
+  ln -s "$UVAR" "$U/var/apps/sonarr/var"
+  ln -s "$USHARE" "$U/var/apps/sonarr/shares/Sonarr"
+  ln -s "$U/vol1/TV" "$U/tv-link/Sonarr"
+  printf '#!/bin/sh\nexit 1\n' > "$U/bin/rm" && chmod 755 "$U/bin/rm"
+}
+uninstall() { # wizard value, TRIM_PKGVAR, share path, [VAR=value...]: exit code and number of messages
+  local r
+  env wizard_delete_data="$1" TRIM_PKGVAR="$2" TRIM_DATA_SHARE_PATHS="$3" TRIM_TEMP_LOGFILE="$U/err" \
+    "${@:4}" bash "$W/un/uninstall_callback" >/dev/null 2>&1
+  r=$?
+  echo "$r $(cat "$U/err" 2>/dev/null | wc -l)"
+}
+no_share() { grep -c '^Sonarr shared folder not found' "$U/err"; }
+left() { find "$1" -mindepth 1 | wc -l; } # 1 entry in $UVAR, 5 in $USHARE
+tv() { find "$U/vol1/TV" "$U/home" -type f | wc -l; } # always 3
+
+for keep in false "" yes; do
+  uninstall_setup
+  check "uninstall, keep ('$keep')" "0 0" "$(uninstall "$keep" "$UVAR" "$USHARE")"
+  check "data kept" "1 5 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
+done
+uninstall_setup
+check "uninstall, delete" "0 0" "$(uninstall true "$UVAR" "$USHARE")"
+check "data deleted, episodes elsewhere kept" "0 0 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
+uninstall_setup
+check "uninstall, delete through symlinks" "0 0" "$(uninstall true "$U/var/apps/sonarr/var" "$U/var/apps/sonarr/shares/Sonarr")"
+check "data deleted, episodes elsewhere kept" "0 0 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
+uninstall_setup
+check "uninstall, share links to a TV folder" "0 1" "$(uninstall true "$UVAR" "$U/tv-link/Sonarr")"
+check "TV folder kept" "0 5 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
+uninstall_setup
+check "uninstall, paths outside /vol* and /var/apps" "0 2" "$(uninstall true "$U/home/sonarr" "$U/home/Sonarr")"
+check "nothing deleted" "1 5 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
+uninstall_setup
+check "uninstall, wrong TRIM_PKGVAR, no share" "0 2" "$(uninstall true "$U/vol1" "$U/none")"
+check "missing share reported" 1 "$(no_share)"
+check "nothing deleted" "1 5 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
+uninstall_setup
+check "uninstall, empty TRIM_PKGVAR, no share" "0 2" "$(uninstall true "" "$U/none")"
+check "nothing deleted" "1 5 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
+uninstall_setup
+mkdir -p "$U/vol2/Sonarr" "$U/vol1/my apps" && touch "$U/vol2/Sonarr/file"
+mv "$UVAR" "$U/vol1/my apps/sonarr"
+check "uninstall, several share paths, final slash, space" "0 0" "$(uninstall true "$U/vol1/my apps/sonarr" "$U/vol1/TV/:$USHARE/:$U/vol2/Sonarr")"
+check "only the first /Sonarr emptied" "0 0 1 3" "$(left "$U/vol1/my apps/sonarr") $(left "$USHARE") $(left "$U/vol2/Sonarr") $(tv)"
+uninstall_setup
+check "uninstall, failed deletion is reported" "0 2" "$(uninstall true "$UVAR" "$USHARE" PATH="$U/bin:$PATH")"
+# ---- End of uninstall --------------------------------------------------------
+
 if [ "$fails" -eq 0 ]; then echo "All checks passed."; else dump; echo "$fails check(s) failed."; exit 1; fi
