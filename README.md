@@ -4,7 +4,7 @@
 
 # Sonarr for FygoOS
 
-[Sonarr](https://sonarr.tv) finds the series you want, downloads new episodes and sorts them into your library. This package installs it on FygoOS (fnOS), without Docker.
+[Sonarr](https://sonarr.tv) finds new episodes of your series with an indexer, sends them to a download client and sorts them into your library. This package installs it on FygoOS (fnOS), without Docker.
 
 [![Release](https://img.shields.io/github/v/release/ValentinDoche/sonarr-fygoos?label=release)](../../releases/latest)
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support_me-2EA44F?logo=kofi&logoColor=white)](https://ko-fi.com/valentindoche/donate)
@@ -26,10 +26,18 @@
 
 You need **FygoOS 1.2.1010 or later** (System Settings → Device Information shows your version).
 
-1. Download `sonarr.fpk` from the [latest release](../../releases/latest).
-2. In FygoOS, open **App Center → Manual install** and pick the file. FygoOS shows a warning because the package is not signed.
-3. In **App Settings**, give Sonarr access to your series library and download folders.
-4. Open **Sonarr** from the desktop and set up a login.
+Sonarr does not download anything by itself. You also need:
+
+- a download client, for example [qBittorrent](https://github.com/ValentinDoche/qbittorrent-fygoos);
+- at least one indexer, a site where Sonarr searches for episodes. [Prowlarr](https://github.com/ValentinDoche/prowlarr-fygoos) manages your indexers in one place.
+
+Then:
+
+1. Download `sonarr.fpk` (about 200 MB) from the [latest release](../../releases/latest).
+2. In FygoOS, open **App Center → Manual Install**, pick the file and accept the warning, shown because the package is not signed.
+3. In the install form, keep the default values and select **Next**.
+4. In **System Settings → Apps → Sonarr**, open **Accessible files** and give Sonarr access to your series and download folders.
+5. Open **Sonarr** from the desktop and set up a login, then add your series folder in **Settings → Media Management** and your download client in **Settings → Download Clients**.
 
 <table>
   <tr>
@@ -46,12 +54,16 @@ You need **FygoOS 1.2.1010 or later** (System Settings → Device Information sh
 
 After the install, only FygoOS administrators can open Sonarr, from the desktop. Nothing is open on your network.
 
-To open it from other devices, turn on **External access** in **App Settings → Settings → Edit**. Then go to `http://<NAS IP>:8989`, for example `http://192.168.1.20:8989`, and sign in to Sonarr.
+To open it from other devices:
+
+1. Set up your Sonarr login first, if you have not done it yet.
+2. In **System Settings → Apps → Sonarr**, open **Settings**, select **Edit** and turn on **External access**.
+3. On the other device, go to `http://<NAS IP>:8989`, for example `http://192.168.1.20:8989`, and sign in to Sonarr.
 
 | | External access off | External access on |
 |---|---|---|
 | FygoOS desktop | Yes | Yes |
-| Other apps on the NAS, at `http://127.0.0.1:8989` | Yes | Yes |
+| Other apps on the NAS (not in Docker), at `http://127.0.0.1:8989` | Yes | Yes |
 | Other devices on your network | No | Yes |
 
 <table>
@@ -67,24 +79,50 @@ To open it from other devices, turn on **External access** in **App Settings →
 
 ### Other settings
 
-You find these in **App Settings → Settings → Edit** too:
+You find these in **System Settings → Apps → Sonarr** too, under **Settings → Edit**:
 
 - **Port**: 8989 by default. Change it if another app already uses it.
 - **Desktop icon opens**: a FygoOS window, or a new browser tab. The tab only works with External access on.
 
 ### Connecting Prowlarr
 
-In Prowlarr, open **Settings → Apps**, add Sonarr and enter `http://127.0.0.1:8989` as **Sonarr Server**.
+In Prowlarr, open **Settings → Apps**, add Sonarr and fill in these fields:
+
+| Field | Value |
+|---|---|
+| Prowlarr Server | `http://127.0.0.1:9696` |
+| Sonarr Server | `http://127.0.0.1:8989` |
+| API Key | The one shown in Sonarr, in **Settings → General** |
+
+These are the default ports. Use yours if you changed them.
+
+If Prowlarr runs in Docker, turn on **External access** for Sonarr and use the IP of your NAS instead of `127.0.0.1`, for example `http://192.168.1.20:8989`.
 
 ### Security
 
 - Port 8989 uses HTTP, without encryption. To use Sonarr from the internet, put a reverse proxy with HTTPS in front of it.
-- The FygoOS window shares its address with FygoOS, so a security flaw in Sonarr could reach your FygoOS session. Sonarr also shows content from other sites (indexers, series information). The package blocks injected scripts to reduce this risk. Opening Sonarr in a new browser tab avoids it.
+- The FygoOS window shares its address with FygoOS, so a security flaw in Sonarr could reach your FygoOS session. Sonarr also shows content from other sites (indexers, series information). The package blocks injected scripts to reduce this risk. Opening Sonarr in a new browser tab, which needs External access on, reduces it further.
 - The `Sonarr` shared folder contains Sonarr's API key and database. Only share it with people you trust.
 
 ## Updates
 
-Install the new `.fpk` over the old one: your data stays. Sonarr's own updater is turned off. This repository checks for new Sonarr versions every 8 hours.
+Updates are not automatic. Download the new `sonarr.fpk` from the [latest release](../../releases/latest) and install it the same way, over the old one: your data stays. Sonarr's own updater is turned off.
+
+To be told about new versions, choose **Watch → Custom → Releases** at the top of this page on GitHub.
+
+## Uninstall
+
+In **App Center → Installed → Sonarr**, open the menu next to **Open** and choose **Uninstall**. FygoOS asks what to do with Sonarr's data:
+
+- **Keep it for a future reinstall** (the default): nothing is deleted from the `Sonarr` shared folder.
+- **Delete it**: empties the `Sonarr` shared folder, with your settings, database, backups and any file you put in it. This cannot be undone.
+
+Episodes in other folders are kept in both cases.
+
+## Help
+
+- For a problem with this package (install, access, updates), [open an issue](../../issues) with your FygoOS version and your NAS model.
+- For Sonarr itself, see the [Sonarr documentation](https://wiki.servarr.com/sonarr).
 
 ## For developers
 
@@ -106,6 +144,8 @@ Two programs run on the NAS:
 2. **The gateway** ([gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos)), which receives the visits from the FygoOS window and from the Sonarr port, and passes them to Sonarr.
 
 FygoOS serves the app under `/app/sonarr`, which is set as Sonarr's URL base. On port 8989, the gateway adds `/app/sonarr` by itself.
+
+A GitHub workflow checks for new Sonarr versions several times a day and opens an issue for the maintainer.
 
 | Path | Content |
 |---|---|
