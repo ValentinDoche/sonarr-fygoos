@@ -109,6 +109,8 @@ sleep 6
 check "LAN closed again" 000 "$(code "http://$lan:$PORT$PREFIX/")"
 check "desktop entry back to window" 1 "$(grep -c '"type": "iframe"' "$W/app/ui/config")"
 
+check "port missing from the form" 0 "$(cmd config_callback)"
+check "saved port kept" "$PORT" "$(sed -n 's/^port=//p' "$W/var/settings")"
 check "port 80 refused" 1 "$(wizard_port=80 cmd config_callback)"
 echo keep > "$W/target"
 mv "$W/var/settings" "$W/settings.bak" && ln -s "$W/target" "$W/var/settings"
