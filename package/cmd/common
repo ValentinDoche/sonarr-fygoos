@@ -17,16 +17,23 @@ arch() {
 SONARR_BIN="${TRIM_APPDEST}/sonarr-$(arch)/bin/Sonarr"
 GATEWAY_BIN="${TRIM_APPDEST}/bin/gateway-$(arch)"
 
-# Print the PID of a component if it is running and really is our binary.
+# Print the PID of a component if it is running and really is our binary, even
+# if the file was replaced since (the kernel then adds " (deleted)" to its path).
+# When Sonarr restarts itself it gets a new PID, which it writes in its data folder.
 pid_of() {
-  local pid exe
+  local file pid exe
   case "$1" in
     sonarr)  exe="$SONARR_BIN" ;;
     gateway) exe="$GATEWAY_BIN" ;;
   esac
-  pid="$(head -n 1 "${TRIM_PKGVAR}/$1.pid" 2>/dev/null | tr -d '[:space:]')"
-  [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
-  [ "$(readlink -f "/proc/${pid}/exe" 2>/dev/null)" = "$exe" ] && echo "$pid"
+  for file in "${TRIM_PKGVAR}/$1.pid" "$(data_dir)/$1.pid"; do
+    pid="$(head -n 1 "$file" 2>/dev/null | tr -d '[:space:]')"
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || continue
+    case "$(readlink "/proc/${pid}/exe" 2>/dev/null)" in
+      "$exe"|"$exe (deleted)") echo "$pid"; return 0 ;;
+    esac
+  done
+  return 1
 }
 
 # Sonarr's data (config, database, backups, logs) lives in the "Sonarr" shared
