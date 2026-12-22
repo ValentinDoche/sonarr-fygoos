@@ -27,7 +27,7 @@ Sonarr packaged for FygoOS (fnOS), native, no Docker. Repo https://github.com/Va
 
 ## Access: socket, port, External access, Window / New tab
 
-- Sonarr listens on `127.0.0.1:48989` with URL base `/app/sonarr`. The gateway (gateway-fygoos command, pinned in `src/go.mod`, v1.1.3) listens on `${TRIM_APPDEST}/app.sock` and on the chosen port (default 8989): `127.0.0.1` when External access is off, all addresses otherwise. Settings re-read every 5 s.
+- Sonarr listens on `127.0.0.1:48989` with URL base `/app/sonarr`. The gateway (gateway-fygoos command, pinned in `src/go.mod`, v1.2.0) listens on `${TRIM_APPDEST}/app.sock` and on the chosen port (default 8989): `127.0.0.1` when External access is off, all addresses otherwise. Settings re-read every 5 s.
 - Gateway flags: `-theme`, `-host-from-origin` (FygoOS drops its port from `Host`, and the login redirect would lose it), `-csp enforce -csp-extra "worker-src 'self' blob:"`, `-unavailable "Sonarr is starting, try again in a few seconds."`.
 - `$TRIM_PKGVAR/settings`: `port_access=`, `port=`, `open_mode=window|tab`, written by `write_settings` (`cmd/common`) from `install_callback` and `config_callback`. Port checked: 1024-65535, not 48989, free unless already held by our gateway.
 - `write_entry` rewrites `${TRIM_APPDEST}/ui/config`: gateway iframe (`gatewayPrefix=/app/sonarr`, `gatewaySocket=app.sock`) or, with External access + `open_mode=tab`, `"type":"url","protocol":"http","port":"<port>","url":"/app/sonarr/"`. `upgrade_callback` calls it again.
