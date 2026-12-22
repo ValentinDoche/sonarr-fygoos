@@ -55,7 +55,7 @@ PY
 PackageVersion=$VERSION ($PKG_VERSION)
 PackageAuthor=[ValentinD](https://github.com/ValentinDoche/sonarr-fygoos)
 UpdateMethod=External
-UpdateMethodMessage=Updates come with new versions of the FygoOS package in the App Center.
+UpdateMethodMessage=download the new sonarr.fpk from the [releases page](https://github.com/ValentinDoche/sonarr-fygoos/releases) and install it over this one, in the FygoOS App Center.
 Branch=main
 INFO
   (cd src && CGO_ENABLED=0 GOOS=linux GOARCH=$arch \
