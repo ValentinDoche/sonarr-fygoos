@@ -130,6 +130,19 @@ check "restart: Sonarr stopped" no "$(alive "$old" "$new")"
 check "restart: start after stop" 0 "$(cmd main start)"
 check "restart: status after start" 0 "$(cmd main status)"
 
+# --- The gateway was killed: its socket is still there, and it cannot start.
+kill -KILL "$(cat "$W/var/gateway.pid")"; sleep 1
+check "dead gateway: socket left" yes "$([ -S "$W/app/app.sock" ] && echo yes || echo no)"
+mv "$gw" "$W/gateway.real"
+printf '#!/bin/bash\nexit 1\n' > "$gw"; chmod 755 "$gw"
+check "dead gateway: start fails" 1 "$(cmd main start)"
+check "dead gateway: error message" 1 "$(grep -c 'gateway\.log' "$W/err")"
+check "dead gateway: status" 3 "$(cmd main status)"
+mv -f "$W/gateway.real" "$gw"
+check "dead gateway: start again" 0 "$(cmd main start)"
+check "dead gateway: socket answers again" "$OK" "$(sock "http://x$PREFIX/")"
+rm -f "$W/err"
+
 check stop 0 "$(cmd main stop)"
 check "status after stop" 3 "$(cmd main status)"
 check "socket removed" no "$([ -e "$W/app/app.sock" ] && echo yes || echo no)"
