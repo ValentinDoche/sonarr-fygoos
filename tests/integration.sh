@@ -53,6 +53,10 @@ fi
 lan="$(hostname -I | awk '{print $1}')"
 cmd() { bash "$W/pkg/cmd/$1" "${@:2}" >/dev/null 2>&1; echo $?; }
 
+saved() { tr '\n' ' ' < "$W/var/settings"; }
+entry() { grep -oE '"(type|port)": "[^"]*"' "$W/app/ui/config" | tr -d '"' | tr '\n' ' '; }
+
+cp "$W/app/ui/config" "$W/entry.package"
 check "no CRLF in cmd/*" 0 "$(grep -l $'\r' "$W"/pkg/cmd/* | wc -l)"
 check "cmd/main is executable" yes "$([ -x "$W/pkg/cmd/main" ] && echo yes || echo no)"
 
@@ -108,6 +112,7 @@ check status 0 "$(cmd main status)"
 sleep 2
 check "socket answers" "$OK" "$(sock "http://x$PREFIX/")"
 check "localhost port answers" "$OK" "$(wait_code "http://127.0.0.1:$PORT$PREFIX/")"
+check "Sonarr listens on localhost only" "127.0.0.1:48989" "$(ss -Hltn "( sport = :48989 )" | awk '{print $4}')"
 check "LAN blocked" 000 "$(code "http://$lan:$PORT$PREFIX/")"
 check "CSP header" 1 "$(curl -s -m 5 -o /dev/null -D - -H 'Accept: text/html' --unix-socket "$W/app/app.sock" "http://x$PREFIX/" | grep -ci '^content-security-policy:')"
 check "desktop entry is a window" 1 "$(grep -c '"type": "iframe"' "$W/app/ui/config")"
@@ -149,6 +154,17 @@ check "saved port held by another program" 1 "$(wizard_port=$BUSY cmd config_cal
 check "saved port held by another program: reason" "Port $BUSY is already used on the NAS\\..*" "$(cat "$W/err")"
 mv -f "$W/settings.bak" "$W/var/settings"
 rm -f "$W/err"
+# Refused ports: the reason is given, nothing is saved.
+before="$(saved)"
+refused() { # port, error message
+  check "port '$1' refused" 1 "$(wizard_port="$1" wizard_port_access=true wizard_open_mode=tab cmd config_callback)"
+  check "port '$1': reason" "$2" "$(cat "$W/err")"
+  check "port '$1': settings kept" "$before" "$(saved)"
+  rm -f "$W/err"
+}
+refused "$BUSY" "Port $BUSY is already used on the NAS\\..*"
+refused 48989 "Port 48989 is used internally by Sonarr\\..*"
+for p in 1023 65536 80a; do refused "$p" "The port must be a number between 1024 and 65535\\."; done
 other_stop
 check "the first port answers" "$OK" "$(wait_code "http://127.0.0.1:$PORT$PREFIX/")"
 
@@ -166,6 +182,13 @@ check "restart: Sonarr stopped" no "$(alive "$old" "$new")"
 check "restart: start after stop" 0 "$(cmd main start)"
 check "restart: status after start" 0 "$(cmd main status)"
 
+# --- Another port: the gateway follows without a restart.
+gpid="$(cat "$W/var/gateway.pid")"
+check "port change" 0 "$(wizard_port=$PORT2 cmd config_callback)"
+check "port change: the new port answers" "$OK" "$(wait_code "http://127.0.0.1:$PORT2$PREFIX/")"
+check "port change: the old port is closed" 000 "$(code "http://127.0.0.1:$PORT$PREFIX/")"
+check "port change: same gateway" "$gpid" "$(listener "$PORT2")"
+
 # --- The gateway was killed: its socket is still there, and it cannot start.
 kill -KILL "$(cat "$W/var/gateway.pid")"; sleep 1
 check "dead gateway: socket left" yes "$([ -S "$W/app/app.sock" ] && echo yes || echo no)"
@@ -179,9 +202,55 @@ check "dead gateway: start again" 0 "$(cmd main start)"
 check "dead gateway: socket answers again" "$OK" "$(sock "http://x$PREFIX/")"
 rm -f "$W/err"
 
+check "Sonarr's config.xml kept" "$key" "$(sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' "$W/share/$SHARE/config.xml")"
+rpid="$(listener 48989)" gpid="$(cat "$W/var/gateway.pid")"
 check stop 0 "$(cmd main stop)"
+check "both processes stopped" no "$(alive "$rpid" "$gpid")"
 check "status after stop" 3 "$(cmd main status)"
 check "socket removed" no "$([ -e "$W/app/app.sock" ] && echo yes || echo no)"
+
+# --- Sonarr's internal port taken by another program, PID files left from before
+# a restart of the NAS that now belong to another program.
+other_start 48989
+check "internal port taken: start fails" 1 "$(cmd main start)"
+check "internal port taken: reason" "Port 48989 is taken by another app.*" "$(cat "$W/err")"
+check "internal port taken: nothing started" no "$([ -e "$W/var/sonarr.pid" ] || [ -e "$W/var/gateway.pid" ] && echo yes || echo no)"
+rm -f "$W/err"
+echo "$other" | tee "$W/var/sonarr.pid" "$W/share/$SHARE/sonarr.pid" > "$W/var/gateway.pid"
+check "PID of another program: status" 3 "$(cmd main status)"
+check "PID of another program: stop" 0 "$(cmd main stop)"
+check "PID of another program: left alone" yes "$(alive "$other")"
+other_stop
+
+# --- Upgrade: the new package brings its own desktop entry.
+check "tab mode saved" 0 "$(wizard_port=$PORT2 wizard_port_access=true wizard_open_mode=tab cmd config_callback)"
+cp "$W/app/ui/config" "$W/entry.tab"
+cp "$W/entry.package" "$W/app/ui/config"
+check "upgrade, tab" 0 "$(cmd upgrade_callback)"
+check "upgrade: the entry is a tab again" "type: url port: $PORT2 " "$(entry)"
+# From a tab entry, to see that it is really rewritten.
+check "window mode saved" 0 "$(wizard_port=$PORT2 wizard_port_access=true wizard_open_mode=window cmd config_callback)"
+cp "$W/entry.tab" "$W/app/ui/config"
+check "upgrade, window" 0 "$(cmd upgrade_callback)"
+check "upgrade: the entry is a window again" "type: iframe " "$(entry)"
+mv "$W/var/settings" "$W/settings.bak"
+cp "$W/entry.package" "$W/app/ui/config"
+check "upgrade, no settings" 0 "$(cmd upgrade_callback)"
+check "upgrade: the package's entry is kept" same "$(cmp -s "$W/entry.package" "$W/app/ui/config" && echo same || echo changed)"
+mv "$W/settings.bak" "$W/var/settings"
+
+# --- Uninstall on Sonarr's own data. The real script deletes nothing here, even
+# when asked to: the test folder is not in /vol* or /var/apps.
+data() { (cd "$W" && find var share -type f -print0 | sort -z | xargs -0 sha256sum); }
+kept="$(data)"
+check "Sonarr's data is there" 2 "$(grep -cE 'Sonarr/(sonarr\.db|config\.xml)$' <<< "$kept")"
+check "uninstall, Sonarr's data kept" 0 "$(wizard_delete_data=false cmd uninstall_callback)"
+check "no message" no "$([ -e "$W/err" ] && echo yes || echo no)"
+check "data unchanged" yes "$([ "$(data)" = "$kept" ] && echo yes || echo no)"
+check "uninstall, delete refused outside a volume" 0 "$(wizard_delete_data=true cmd uninstall_callback)"
+check "both folders refused" 2 "$(grep -c 'is not a Sonarr data folder' "$W/err")"
+check "data unchanged" yes "$([ "$(data)" = "$kept" ] && echo yes || echo no)"
+rm -f "$W/err"
 
 # ---- Uninstall: keep or delete the data --------------------------------------
 # uninstall_callback only deletes in /vol* and /var/apps. The test runs a copy
