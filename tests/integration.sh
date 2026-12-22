@@ -76,6 +76,7 @@ check "slow start" 0 "$(SONARR_START_WAIT=3 cmd main start)"
 pids
 check "slow start: status" 0 "$(cmd main status)"
 check "slow start: the gateway answers" 502 "$(sock "http://x$PREFIX/")"
+check "slow start: the page says what to do" 1 "$(curl -s -m 5 --unix-socket "$W/app/app.sock" "http://x$PREFIX/" | grep -c 'stop and start Sonarr in the App Center')"
 
 # Both binaries replaced while running: start must switch to the new ones.
 mv -f "$W/Sonarr.real" "$bin"
@@ -96,7 +97,7 @@ check "replaced: processes stopped" no "$(alive "$rpid" "$gpid")"
 mv "$bin" "$W/Sonarr.real"
 printf '#!/bin/bash\nexit 1\n' > "$bin"; chmod 755 "$bin"
 check "dead process: start fails" 1 "$(SONARR_START_WAIT=3 cmd main start)"
-check "dead process: error message" 1 "$(grep -c 'sonarr\.txt' "$W/err")"
+check "dead process: error message" 1 "$(grep -F "logs/sonarr.txt in the Sonarr shared folder" "$W/err" | grep -cF "$W/var/sonarr.out")"
 check "dead process: no gateway" no "$([ -e "$W/var/gateway.pid" ] && echo yes || echo no)"
 check "dead process: status" 3 "$(cmd main status)"
 mv -f "$W/Sonarr.real" "$bin"
@@ -129,6 +130,12 @@ mv "$W/var/settings" "$W/settings.bak" && ln -s "$W/target" "$W/var/settings"
 check "symlinked settings refused" 1 "$(wizard_port=$PORT cmd config_callback)"
 check "symlink target untouched" keep "$(cat "$W/target")"
 rm -f "$W/var/settings" && mv "$W/settings.bak" "$W/var/settings"
+
+# --- The desktop entry cannot be written: the settings are saved, the user knows.
+mv "$W/app/ui/config" "$W/entry.bak" && ln -s "$W/target" "$W/app/ui/config"
+check "desktop entry not writable" 1 "$(wizard_port=$PORT cmd config_callback)"
+check "desktop entry not writable: message" "Settings saved, but the desktop icon could not be updated\\." "$(cat "$W/err")"
+rm -f "$W/err" "$W/app/ui/config" && mv "$W/entry.bak" "$W/app/ui/config"
 
 # --- The gateway holds the saved port: another one can be chosen, and the first
 # one again at once, while the gateway still listens on it.

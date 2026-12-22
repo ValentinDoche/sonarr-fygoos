@@ -3,10 +3,10 @@
 
 start_sonarr() {
   pid_of sonarr >/dev/null && return 0
-  port_in_use "$SONARR_PORT" && fail "Port $SONARR_PORT is already used on the NAS; Sonarr needs it internally."
+  port_in_use "$SONARR_PORT" && fail "Port $SONARR_PORT is taken by another app and Sonarr needs it. Stop that app or restart the NAS, then start Sonarr again."
   local data; data="$(data_dir)"
   # First start: no browser, updates come with the package.
-  [ -f "$data/config.xml" ] || safe_write "$data/config.xml" <<XML || fail "Cannot write $data/config.xml."
+  [ -f "$data/config.xml" ] || safe_write "$data/config.xml" <<XML || fail "Cannot write config.xml in the Sonarr shared folder. Check that the NAS has free space, then start Sonarr again."
 <Config>
   <LaunchBrowser>False</LaunchBrowser>
   <UpdateMechanism>External</UpdateMechanism>
@@ -32,7 +32,7 @@ XML
   # Still alive: a long start (database migration, slow NAS). The gateway shows
   # its waiting message until Sonarr answers.
   pid_of sonarr >/dev/null && return 0
-  fail "Sonarr did not start. See $data/logs/sonarr.txt."
+  fail "Sonarr stopped while starting. To find out why, see logs/sonarr.txt in the Sonarr shared folder and ${TRIM_PKGVAR}/sonarr.out."
 }
 
 start_gateway() {
@@ -41,7 +41,7 @@ start_gateway() {
   nohup "$GATEWAY_BIN" -socket "${TRIM_APPDEST}/app.sock" \
     -prefix /app/sonarr -target "127.0.0.1:${SONARR_PORT}" -settings "${SETTINGS}" \
     -csp enforce -csp-extra "worker-src 'self' blob:" \
-    -theme -host-from-origin -unavailable "Sonarr is starting, try again in a few seconds." \
+    -theme -host-from-origin -unavailable "Sonarr is not answering yet. Reload in a minute. If it stays like this, stop and start Sonarr in the App Center." \
     >> "${TRIM_PKGVAR}/gateway.log" 2>&1 &
   echo $! > "${TRIM_PKGVAR}/gateway.pid"
   for _ in 1 2 3 4 5 6 7 8 9 10; do
@@ -49,7 +49,7 @@ start_gateway() {
     kill -0 "$(cat "${TRIM_PKGVAR}/gateway.pid")" 2>/dev/null || break
     sleep 1
   done
-  fail "The gateway did not start. See ${TRIM_PKGVAR}/gateway.log."
+  fail "Sonarr cannot be opened: its gateway did not start. Stop and start Sonarr in the App Center. If it happens again, see ${TRIM_PKGVAR}/gateway.log."
 }
 
 stop_one() {

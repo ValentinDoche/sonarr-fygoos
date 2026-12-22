@@ -88,7 +88,7 @@ port_taken() {
 
 # Desktop entry: a FygoOS window through the gateway, or a new browser tab on
 # the external port. ui/config is read live by FygoOS (/var/apps_ui/<app>
-# links to target/ui).
+# links to target/ui). $1: the message if it cannot be written.
 write_entry() {
   local port="$(setting port)" mode="window"
   [ "$(setting port_access)" = "true" ] && [ "$(setting open_mode)" = "tab" ] && mode="tab"
@@ -98,7 +98,7 @@ write_entry() {
   else
     open="\"type\": \"iframe\", \"protocol\": \"\", \"gatewayPrefix\": \"/app/sonarr\", \"gatewaySocket\": \"app.sock\", \"url\": \"/app/sonarr/\""
   fi
-  safe_write "${TRIM_APPDEST}/ui/config" <<JSON || fail "Cannot update the desktop entry."
+  safe_write "${TRIM_APPDEST}/ui/config" <<JSON || fail "${1:-The desktop icon could not be updated. Open App Settings and save them again.}"
 {
   ".url": {
     "sonarr.main": {
@@ -131,6 +131,6 @@ write_settings() {
 
   mkdir -p "${TRIM_PKGVAR}" \
     && printf 'port_access=%s\nport=%s\nopen_mode=%s\n' "$access" "$port" "$mode" | safe_write "${SETTINGS}" \
-    || fail "Cannot write ${SETTINGS}."
-  write_entry
+    || fail "Settings not saved: cannot write ${SETTINGS}. Check that the NAS has free space, then save again."
+  write_entry "Settings saved, but the desktop icon could not be updated."
 }
