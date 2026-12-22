@@ -56,6 +56,7 @@ Output `dist/sonarr.fpk` (~200 MB). `tools/fixperms.py` sets root owner, 0755 fo
 ## Tests
 
 - `tests/integration.sh [fpk]` (default `dist/sonarr.fpk`; `APP=sonarr PREFIX=/app/sonarr PORT=18989 SHARE=Sonarr OK="200|302"`). Run it in WSL before tagging: `MSYS_NO_PATHCONV=1 wsl -d Debian --cd /mnt/d/Projects/NAS/fpk/sonarr-fygoos -- bash tests/integration.sh`. CI runs it too.
+- CI runs `tests/integration.sh` on x86-64 and on a native ARM64 runner (`ubuntu-24.04-arm`, job `test-arm64` in `release.yml`); both must pass before a release.
 - Manual checks: `/app/sonarr/api/v3/system/status` (API key from `config.xml`) shows `urlBase: /app/sonarr`, `packageUpdateMechanism: external`; `ss -ltn` shows Sonarr on `127.0.0.1:48989` only.
 - CSP: test pages in headless Chrome from Windows on the WSL port, first with `-csp report`, and look for `csp` lines in `gateway.log`.
 - `curl -m 5` everywhere; `pkill -x`, never `pkill -f` with a pattern contained in the command. Clean up processes you start.
