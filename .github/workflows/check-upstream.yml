@@ -45,7 +45,7 @@ jobs:
 
           Release notes: https://github.com/Sonarr/Sonarr/releases/tag/$latest
 
-          To update: set \`SONARR_VERSION\` in \`build.sh\` to \`${latest#v}\` and \`version\` in \`package/manifest\` to its first three parts with \`-1\`, run \`./build.sh\` (it downloads and verifies the new release), and push the tag \`v<version>\`: CI tests it on FygoOS and publishes it."
+          To update: set \`SONARR_VERSION\` in \`build.sh\` to \`${latest#v}\` and \`version\` in \`package/manifest\` to its first three parts with \`-1\`, or with the next revision if those three parts did not change. Add a \`## <version>\` section on top of \`CHANGELOG.md\` (without it the release stops) and update \`changelog\` in \`package/manifest\`. Run \`./build.sh\` (it downloads and verifies the new release), commit, and push the tag \`v<version>\`: CI tests it on FygoOS and publishes it."
 
   # A new gateway-fygoos tag is pinned by itself; only a security one is released alone.
   gateway:
