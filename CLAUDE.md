@@ -81,3 +81,9 @@ Written for the person who installs the app: plain words, one idea per point, wh
 - **CSP**: `-csp enforce -csp-extra "worker-src 'self' blob:"`: Sonarr starts a blob worker; no other violation in report mode.
 - **API v3**. Sonarr asks for an authentication method on first launch; its `AllowedHosts` setting, if filled, must include every host used (FygoOS host for the window, `127.0.0.1` for the other apps).
 - **Update procedure**: set `SONARR_VERSION` in `build.sh` and `version=<first three parts>-1`, build (downloads and verifies), test in WSL, push the tag.
+
+## Scope
+
+- This repo only. A session working here handles this repo and nothing else: the other repos in `../` are read for context, never changed from here.
+- Issues of the other repos are not handled here. A need found for another repo may be opened as an issue in that repo; its discussion, implementation and release belong to that repo.
+- Cause outside this repo: when a bug or a vulnerability has its cause outside this repo (the upstream app, a dependency, the gateway, FygoOS), explain it to the owner and wait for the answer before starting a workaround here. Analysis may start at once, implementation may not. Give: where the cause is, what is proven and what is not, and the options (work around it here, report it upstream, change the configuration, do nothing).
