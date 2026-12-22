@@ -4,17 +4,13 @@
     "items": [
       {
         "type": "tips",
-        "helpText": "Sonarr opens in a FygoOS window. On first launch, set up a login. Give Sonarr access to your TV and download folders in the app settings. The port lets other apps on the NAS use Sonarr's API; External access also opens it to your network."
-      },
-      {
-        "type": "switch",
-        "field": "wizard_port_access",
-        "label": "External access"
+        "helpText": "After the install, open App Settings, Accessible files, and give Sonarr access to your TV and download folders. Then open Sonarr and set up a login."
       },
       {
         "type": "text",
         "field": "wizard_port",
         "label": "Port",
+        "helpText": "Used by other apps on the NAS. Keep 8989 unless another app already uses it.",
         "initValue": "8989",
         "rules": [
           { "required": true, "message": "Enter a port" },
@@ -23,6 +19,12 @@
             "message": "Use a port between 1024 and 65535"
           }
         ]
+      },
+      {
+        "type": "switch",
+        "field": "wizard_port_access",
+        "label": "External access",
+        "helpText": "Lets other devices on your network open Sonarr. You can turn it on later in App Settings."
       }
     ]
   }
