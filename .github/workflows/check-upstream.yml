@@ -2,8 +2,9 @@ name: Check Sonarr updates
 
 on:
   schedule:
-    # Every 8 hours from midnight Paris time (UTC+1; 01:00, 09:00, 17:00 in summer).
-    - cron: "0 23,7,15 * * *"
+    # Every 8 hours: 00:23, 08:23, 16:23 Paris time (01:23, 09:23, 17:23 in summer).
+    # Not on the hour, when GitHub delays or drops scheduled runs.
+    - cron: "23 23,7,15 * * *"
   workflow_dispatch:
 
 permissions:
