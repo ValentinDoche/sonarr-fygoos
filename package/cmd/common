@@ -76,6 +76,16 @@ port_in_use() {
   ss -Hltn "( sport = :$1 )" 2>/dev/null | grep -q .
 }
 
+# Is a port held by something else than our gateway? ss shows the PID of our own
+# processes; for those of other users, the listener comes without one.
+port_taken() {
+  local gateway listeners
+  listeners="$(ss -Hltnp "( sport = :$1 )" 2>/dev/null)"
+  [ -n "$listeners" ] || return 1
+  gateway="$(pid_of gateway)" || return 0
+  ! grep -q "pid=$gateway," <<< "$listeners"
+}
+
 # Desktop entry: a FygoOS window through the gateway, or a new browser tab on
 # the external port. ui/config is read live by FygoOS (/var/apps_ui/<app>
 # links to target/ui).
@@ -117,10 +127,7 @@ write_settings() {
     || fail "The port must be a number between 1024 and 65535."
   [ "$port" -ne "$SONARR_PORT" ] || fail "Port $SONARR_PORT is used internally by Sonarr. Choose another one."
 
-  if ! { [ "$(setting port)" = "$port" ] && pid_of gateway >/dev/null; } \
-    && port_in_use "$port"; then
-    fail "Port $port is already used on the NAS. Choose another one."
-  fi
+  port_taken "$port" && fail "Port $port is already used on the NAS. Choose another one."
 
   mkdir -p "${TRIM_PKGVAR}" \
     && printf 'port_access=%s\nport=%s\nopen_mode=%s\n' "$access" "$port" "$mode" | safe_write "${SETTINGS}" \

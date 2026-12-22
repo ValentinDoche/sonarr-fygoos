@@ -6,8 +6,9 @@
 set -u
 APP=sonarr PREFIX=/app/sonarr PORT=18989 SHARE=Sonarr OK="200|302" # 302: Sonarr login redirect
 PKG="${1:-dist/sonarr.fpk}"
+PORT2=18990 BUSY=18991 # another port to switch to, a port taken by another program
 W="$(mktemp -d)" && [ -d "$W" ] || exit 1
-fails=0
+fails=0 other=""
 
 check() { # name, expected (regex), actual
   if [[ "$3" =~ ^($2)$ ]]; then echo "ok   $1 ($3)"; else echo "FAIL $1: got '$3', want '$2'"; fails=$((fails + 1)); fi
@@ -22,7 +23,18 @@ wait_code() { # url: its HTTP code once it answers, 000 after 15 s
   echo "$c"
 }
 alive() { local p; for p in "$@"; do kill -0 "$p" 2>/dev/null && { echo yes; return; }; done; echo no; }
+# Another program that listens on a port: a copy of the gateway, which is not
+# our gateway for the scripts (they compare the path of the binary).
+other_start() { # port
+  cp "$gw" "$W/other"
+  printf 'port_access=false\nport=%s\n' "$1" > "$W/other.settings"
+  "$W/other" -socket "$W/other.sock" -prefix /other -target 127.0.0.1:9 -settings "$W/other.settings" >/dev/null 2>&1 &
+  other=$!
+  check "another program listens on $1" 502 "$(wait_code "http://127.0.0.1:$1/other/")"
+}
+other_stop() { [ -z "$other" ] || { kill "$other"; wait "$other"; other=""; } 2>/dev/null; }
 cleanup() {
+  other_stop
   bash "$W/pkg/cmd/main" stop >/dev/null 2>&1
   # A Sonarr that the scripts lost: stop it only if it runs from the test folder.
   local pid; pid="$(listener 48989)"
@@ -117,6 +129,21 @@ mv "$W/var/settings" "$W/settings.bak" && ln -s "$W/target" "$W/var/settings"
 check "symlinked settings refused" 1 "$(wizard_port=$PORT cmd config_callback)"
 check "symlink target untouched" keep "$(cat "$W/target")"
 rm -f "$W/var/settings" && mv "$W/settings.bak" "$W/var/settings"
+
+# --- The gateway holds the saved port: another one can be chosen, and the first
+# one again at once, while the gateway still listens on it.
+check "other port" 0 "$(wizard_port=$PORT2 cmd config_callback)"
+check "back to the first port at once" 0 "$(wizard_port=$PORT cmd config_callback)"
+# The saved port taken by another program: saving the form again says so.
+other_start "$BUSY"
+cp "$W/var/settings" "$W/settings.bak"
+sed -i "s/^port=.*/port=$BUSY/" "$W/var/settings"
+check "saved port held by another program" 1 "$(wizard_port=$BUSY cmd config_callback)"
+check "saved port held by another program: reason" "Port $BUSY is already used on the NAS\\..*" "$(cat "$W/err")"
+mv -f "$W/settings.bak" "$W/var/settings"
+rm -f "$W/err"
+other_stop
+check "the first port answers" "$OK" "$(wait_code "http://127.0.0.1:$PORT$PREFIX/")"
 
 # --- Restart button of Sonarr: a new process takes over, with another PID.
 key="$(sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' "$W/share/$SHARE/config.xml")"
