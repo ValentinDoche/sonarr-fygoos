@@ -154,7 +154,11 @@ jobs:
   failed:
     needs: [test, test-arm64, test-fygoos, release, screenshots]
     # Not for a run started by hand on a branch, which stops at the tag check.
-    if: failure() && startsWith(github.ref, 'refs/tags/')
+    # A job that times out ends as cancelled, which failure() does not see.
+    # cancelled() is the whole run: no issue when the owner cancels it.
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/')
+      && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     permissions:
       issues: write
