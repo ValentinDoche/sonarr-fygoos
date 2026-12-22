@@ -6,7 +6,9 @@
 
 [Sonarr](https://sonarr.tv) finds the series you want, downloads new episodes and sorts them into your library. This package installs it on FygoOS (fnOS), without Docker.
 
-[![Release](https://img.shields.io/github/v/release/ValentinDoche/sonarr-fygoos?include_prereleases&label=release)](../../releases)
+[![Release](https://img.shields.io/github/v/release/ValentinDoche/sonarr-fygoos?label=release)](../../releases/latest)
+
+<img src="docs/screenshots/hero-4.0.20-3.png" width="860" alt="Sonarr running in a FygoOS window">
 
 </div>
 
@@ -21,10 +23,23 @@
 
 ## Install
 
-1. Download `sonarr.fpk` from the [releases page](../../releases).
+You need **FygoOS 1.2.1010 or later** (System Settings → Device Information shows your version).
+
+1. Download `sonarr.fpk` from the [latest release](../../releases/latest).
 2. In FygoOS, open **App Center → Manual install** and pick the file. FygoOS shows a warning because the package is not signed.
 3. In **App Settings**, give Sonarr access to your series library and download folders.
 4. Open **Sonarr** from the desktop and set up a login.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/install-4.0.20-3.png" alt="Install form"></td>
+    <td width="50%"><img src="docs/screenshots/app-center-4.0.20-3.png" alt="Sonarr in the App Center"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Install form</sub></td>
+    <td align="center"><sub>Sonarr in the App Center</sub></td>
+  </tr>
+</table>
 
 ## Who can open Sonarr
 
@@ -37,6 +52,17 @@ To open it from other devices, turn on **External access** in **App Settings →
 | FygoOS desktop | Yes | Yes |
 | Other apps on the NAS, at `http://127.0.0.1:8989` | Yes | Yes |
 | Other devices on your network | No | Yes |
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/settings-4.0.20-3.png" alt="External access and port"></td>
+    <td width="50%"><img src="docs/screenshots/settings-general-4.0.20-3.png" alt="Address in FygoOS, no port"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>External access and port</sub></td>
+    <td align="center"><sub>Address in FygoOS, no port</sub></td>
+  </tr>
+</table>
 
 ### Other settings
 
