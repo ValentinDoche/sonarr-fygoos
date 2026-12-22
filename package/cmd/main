@@ -35,7 +35,7 @@ start_gateway() {
   nohup "$GATEWAY_BIN" -socket "${TRIM_APPDEST}/app.sock" \
     -prefix /app/sonarr -target "127.0.0.1:${SONARR_PORT}" -settings "${SETTINGS}" \
     -csp enforce -csp-extra "worker-src 'self' blob:" \
-    -theme -unavailable "Sonarr is starting, try again in a few seconds." \
+    -theme -host-from-origin -unavailable "Sonarr is starting, try again in a few seconds." \
     >> "${TRIM_PKGVAR}/gateway.log" 2>&1 &
   echo $! > "${TRIM_PKGVAR}/gateway.pid"
   for _ in 1 2 3 4 5 6 7 8 9 10; do
