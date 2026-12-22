@@ -1,7 +1,7 @@
 appname=sonarr
 version=4.0.20-3
 display_name=Sonarr
-desc=<p>Smart PVR for TV shows: finds new episodes, grabs them and sorts them into your library.</p><p><br><a href="https://github.com/ValentinDoche/sonarr-fygoos">Package repository</a></p>
+desc=<p>Finds new episodes of your TV shows, sends them to your download client and sorts them into your library.</p><p><br><a href="https://github.com/ValentinDoche/sonarr-fygoos">Package repository</a></p>
 source=thirdparty
 platform=all
 os_min_version=1.2.1010
