@@ -1,5 +1,5 @@
 appname=sonarr
-version=4.0.20-3
+version=4.0.20-4
 display_name=Sonarr
 desc=<p>Finds new episodes of your TV shows, sends them to your download client and sorts them into your library.</p><p><br><a href="https://github.com/ValentinDoche/sonarr-fygoos">Package repository</a></p>
 source=thirdparty
@@ -13,4 +13,4 @@ desktop_applaunchname=sonarr.main
 checkport=false
 ctl_stop=true
 disable_authorization_path=false
-changelog=Sonarr 4.0.20.3014. Features: Sonarr in a FygoOS window that follows the FygoOS theme. Port for the other apps on the NAS, optional External access. One package for ARM64 and x86-64. Fixes: Installation on FygoOS 1.2.1010, which refused the package. External access is shown as off in the install form when it is off. The login page opens in the FygoOS window when FygoOS is reached through another port. Core: Shared gateway gateway-fygoos v1.1.3. Content-Security-Policy enforced in the FygoOS window.
+changelog=Sonarr 4.0.20.3014. Features: Clearer install, settings and uninstall forms, with a short explanation of each choice. The App Center description says in plain words what Sonarr does. Fixes: Sonarr stays under the control of the App Center after a restart from its own menu. In 4.0.20-3 it was then shown as stopped and could not be stopped or started until the NAS was restarted. After an update from 4.0.20-3, a Sonarr restarted from its own menu may need one click on Start in the App Center. A start that takes more than 60 seconds no longer ends in an error: a waiting page is shown until Sonarr answers. Start reports an error when the gateway is not running, instead of showing Sonarr as started. Uninstall with the deletion of the data stops Sonarr first and empties the Sonarr folder even when it is reached through a link. The settings form keeps the saved port when it does not send one, instead of going back to 8989. A port used by another program is always refused with a clear message, even if it is the saved port or is used on one address only. Start errors, settings errors and the waiting page say what to do next. The update notice in Sonarr says to download the new sonarr.fpk and install it over the current one. Core: Shared gateway gateway-fygoos v1.2.0.
