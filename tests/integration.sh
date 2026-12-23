@@ -275,6 +275,21 @@ check "another Sonarr: stop" 0 "$(cmd main stop)"
 check "another Sonarr: left alone" yes "$(alive "$other")"
 other_stop
 
+# --- Upgrade while a Sonarr that the scripts lost still runs: its app folder is
+# deleted, then extracted again. It ends; an app already restarted does not.
+check "upgrade: start before" 0 "$(cmd main start)"
+pids
+rm -rf "$W/app" && mkdir "$W/app" && tar -xzf "$W/pkg/app.tgz" -C "$W/app"
+check "upgrade: the old Sonarr still runs" "$bin \\(deleted\\)" "$(readlink "/proc/$rpid/exe")"
+check "upgrade, old processes running" 0 "$(cmd upgrade_callback)"
+check "upgrade: old processes stopped" no "$(alive "$rpid" "$gpid")"
+check "upgrade: Sonarr's port is free" "" "$(listener 48989)"
+check "upgrade: start" 0 "$(cmd main start)"
+pids
+check "upgrade, healthy app" 0 "$(cmd upgrade_callback)"
+check "upgrade: healthy app not restarted" "$rpid $gpid" "$(procs "$bin") $(procs "$gw")"
+check "upgrade: healthy app, status" 0 "$(cmd main status)"
+
 # --- Upgrade: the new package brings its own desktop entry.
 check "tab mode saved" 0 "$(wizard_port=$PORT2 wizard_port_access=true wizard_open_mode=tab cmd config_callback)"
 cp "$W/app/ui/config" "$W/entry.tab"
@@ -291,6 +306,10 @@ cp "$W/entry.package" "$W/app/ui/config"
 check "upgrade, no settings" 0 "$(cmd upgrade_callback)"
 check "upgrade: the package's entry is kept" same "$(cmp -s "$W/entry.package" "$W/app/ui/config" && echo same || echo changed)"
 mv "$W/settings.bak" "$W/var/settings"
+
+# --- Uninstall while Sonarr runs: it is stopped, also when the data is kept.
+check "uninstall, app running" 0 "$(wizard_delete_data=false cmd uninstall_callback)"
+none_left "uninstall, app running"
 
 # --- Uninstall on Sonarr's own data. The real script deletes nothing here, even
 # when asked to: the test folder is not in /vol* or /var/apps.
@@ -344,6 +363,14 @@ done
 uninstall_setup
 check "uninstall, delete" "0 0" "$(uninstall true "$UVAR" "$USHARE")"
 check "data deleted, episodes elsewhere kept" "0 0 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
+# Sonarr still runs on that data: it would create its folders again.
+uninstall_setup
+rm "$USHARE/sonarr.db" "$USHARE/tv" && cp "$W/var/settings" "$UVAR/settings"
+check "uninstall, delete while Sonarr runs: start" 0 "$(TRIM_PKGVAR="$UVAR" TRIM_DATA_SHARE_PATHS="$USHARE" cmd main start)"
+check "uninstall, delete while Sonarr runs: it uses that data" yes "$([ -f "$USHARE/sonarr.db" ] && echo yes || echo no)"
+check "uninstall, delete while Sonarr runs" "0 0" "$(uninstall true "$UVAR" "$USHARE")"
+none_left "uninstall, delete while Sonarr runs"
+check "data still deleted, 5 s later" "0 0 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
 uninstall_setup
 check "uninstall, delete through symlinks" "0 0" "$(uninstall true "$U/var/apps/sonarr/var" "$U/var/apps/sonarr/shares/Sonarr")"
 check "data deleted, episodes elsewhere kept" "0 0 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"

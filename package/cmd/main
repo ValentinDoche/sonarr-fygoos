@@ -52,28 +52,6 @@ start_gateway() {
   fail "Sonarr cannot be opened: its gateway did not start. Stop and start Sonarr in the App Center. If it happens again, see ${TRIM_PKGVAR}/gateway.log."
 }
 
-# Stop every process of a component: SIGTERM each second until none is left, then
-# SIGKILL after 30 s. One SIGTERM is not enough: a Sonarr that has just started
-# misses it, and one that restarts itself still starts the next one.
-stop_one() {
-  local i pids sig=TERM
-  for i in {1..35}; do
-    pids="$(pid_of "$1")" || return 0
-    [ "$i" -le 30 ] || sig=KILL
-    kill -"$sig" $pids 2>/dev/null
-    sleep 1
-  done
-}
-
-# Stop a component still running from a binary that an update replaced, so that
-# start launches the new one.
-stop_replaced() {
-  local pid
-  for pid in $(pid_of "$1"); do
-    case "$(readlink "/proc/${pid}/exe" 2>/dev/null)" in *" (deleted)") stop_one "$1"; return ;; esac
-  done
-}
-
 case "$1" in
   start)
     [ -n "$(arch)" ] || fail "Unsupported architecture: $(uname -m)."

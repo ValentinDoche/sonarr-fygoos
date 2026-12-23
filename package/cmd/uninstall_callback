@@ -31,6 +31,10 @@ empty_dir() { # var or share, path
   fi
 }
 
+# A Sonarr still running would write in its data folder after the deletion.
+stop_one gateway
+stop_one sonarr
+
 if [ "${wizard_delete_data:-false}" = "true" ]; then
   data="$(data_dir)"
   empty_dir var "${TRIM_PKGVAR}"
