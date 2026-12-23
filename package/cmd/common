@@ -97,14 +97,15 @@ port_in_use() {
   ss -Hltn "( sport = :$1 )" 2>/dev/null | grep -q .
 }
 
-# Is a port held by something else than our gateway? ss shows the PID of our own
+# Is a port held by something else than our gateway, on any address? One such
+# listener is enough: External access needs them all. ss shows the PID of our own
 # processes; for those of other users, the listener comes without one.
 port_taken() {
   local gateway listeners
   listeners="$(ss -Hltnp "( sport = :$1 )" 2>/dev/null)"
   [ -n "$listeners" ] || return 1
   gateway="$(pid_of gateway)" || return 0
-  ! grep -q "pid=$gateway," <<< "$listeners"
+  grep -qvE "pid=(${gateway//$'\n'/|})," <<< "$listeners"
 }
 
 # Desktop entry: a FygoOS window through the gateway, or a new browser tab on

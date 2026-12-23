@@ -178,6 +178,16 @@ refused 48989 "Port 48989 is used internally by Sonarr\\..*"
 for p in 1023 65536 80a; do refused "$p" "The port must be a number between 1024 and 65535\\."; done
 other_stop
 check "the first port answers" "$OK" "$(wait_code "http://127.0.0.1:$PORT$PREFIX/")"
+# The gateway holds the port on 127.0.0.1, another program on the LAN address only:
+# External access cannot be turned on.
+perl -MIO::Socket::INET -e '$s = IO::Socket::INET->new(LocalAddr => $ARGV[0], Listen => 1) or exit 1; sleep' "$lan:$PORT" &
+other=$!
+sleep 1
+check "port shared with a program on the LAN address" 2 "$(ss -Hltn "( sport = :$PORT )" | awk '{print $4}' | grep -cxF -e "127.0.0.1:$PORT" -e "$lan:$PORT")"
+refused "$PORT" "Port $PORT is already used on the NAS\\..*"
+other_stop
+check "port no longer shared: accepted" 0 "$(wizard_port=$PORT wizard_port_access=true cmd config_callback)"
+check "External access off again" 0 "$(wizard_port=$PORT cmd config_callback)"
 
 # --- Restart button of Sonarr: it starts a new process, then ends. For a moment
 # there are two of them, then the new one is alone and does not listen yet.
