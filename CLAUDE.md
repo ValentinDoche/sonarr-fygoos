@@ -16,7 +16,7 @@ Sonarr packaged for FygoOS (fnOS), native, no Docker. Repo https://github.com/Va
 
 ## Manifest
 
-- `appname=sonarr`, `version=<Sonarr x.y.z>-<r>` (currently `4.0.20-4`). Sonarr's version has four parts: the full one is `SONARR_VERSION` in `build.sh`, which checks they match.
+- `appname=sonarr`, `version=<Sonarr x.y.z>-<r>` (currently `4.0.20-5`). Sonarr's version has four parts: the full one is `SONARR_VERSION` in `build.sh`, which checks they match.
 - `maintainer=Sonarr`, `maintainer_url=https://sonarr.tv`, `distributor=ValentinD`.
 - `checkport=false`, no `service_port`, `ctl_stop=true`, `platform=all` (one package, ARM64 + x86-64 runtimes).
 - `desc`: one sentence, then the "Package repository" link. No reverse proxy note (no special settings needed). No category.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.20-5
+
+Sonarr 4.0.20.3014 ([upstream release notes](https://github.com/Sonarr/Sonarr/releases/tag/v4.0.20.3014)).
+
+### Core
+
+- Security update of the shared gateway: gateway-fygoos v1.2.1. ([2c94f6f](https://github.com/ValentinDoche/sonarr-fygoos/commit/2c94f6f))
+
 ## 4.0.20-4
 
 Sonarr 4.0.20.3014 ([upstream release notes](https://github.com/Sonarr/Sonarr/releases/tag/v4.0.20.3014)).
