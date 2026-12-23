@@ -32,7 +32,9 @@ jobs:
           fi
 
           title="Sonarr $latest is available"
-          if gh issue list --state all --search "\"$title\" in:title" --json number --jq '.[].number' | grep -q .; then
+          # Not piped into the test: a failed search must stop the step, not read as "no issue".
+          existing=$(gh issue list --state all --search "\"$title\" in:title" --json number --jq '.[].number')
+          if [ -n "$existing" ]; then
             echo "Issue already exists."
             exit 0
           fi
