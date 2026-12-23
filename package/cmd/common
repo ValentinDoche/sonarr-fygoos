@@ -120,7 +120,7 @@ write_entry() {
   else
     open="\"type\": \"iframe\", \"protocol\": \"\", \"gatewayPrefix\": \"/app/sonarr\", \"gatewaySocket\": \"app.sock\", \"url\": \"/app/sonarr/\""
   fi
-  safe_write "${TRIM_APPDEST}/ui/config" <<JSON || fail "${1:-The desktop icon could not be updated. Open App Settings and save them again.}"
+  safe_write "${TRIM_APPDEST}/ui/config" <<JSON || fail "${1:-The desktop icon could not be updated. Open System Settings, Apps, Sonarr, Settings, select Edit and save again.}"
 {
   ".url": {
     "sonarr.main": {
@@ -154,5 +154,5 @@ write_settings() {
   mkdir -p "${TRIM_PKGVAR}" \
     && printf 'port_access=%s\nport=%s\nopen_mode=%s\n' "$access" "$port" "$mode" | safe_write "${SETTINGS}" \
     || fail "Settings not saved: cannot write ${SETTINGS}. Check that the NAS has free space, then save again."
-  write_entry "Settings saved, but the desktop icon could not be updated."
+  write_entry "Settings saved, but the desktop icon could not be updated. Check that the NAS has free space, then save again in System Settings, Apps, Sonarr."
 }

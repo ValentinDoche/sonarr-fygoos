@@ -150,8 +150,11 @@ rm -f "$W/var/settings" && mv "$W/settings.bak" "$W/var/settings"
 # --- The desktop entry cannot be written: the settings are saved, the user knows.
 mv "$W/app/ui/config" "$W/entry.bak" && ln -s "$W/target" "$W/app/ui/config"
 check "desktop entry not writable" 1 "$(wizard_port=$PORT cmd config_callback)"
-check "desktop entry not writable: message" "Settings saved, but the desktop icon could not be updated\\." "$(cat "$W/err")"
+check "desktop entry not writable: message" "Settings saved, but the desktop icon could not be updated\\. Check that .*, then save again in System Settings, Apps, Sonarr\\." "$(cat "$W/err")"
+check "desktop entry not writable, upgrade" 1 "$(cmd upgrade_callback)"
+check "desktop entry not writable, upgrade: message" "The desktop icon could not be updated\\. Open System Settings, Apps, Sonarr, Settings, select Edit and save again\\." "$(cat "$W/err")"
 rm -f "$W/err" "$W/app/ui/config" && mv "$W/entry.bak" "$W/app/ui/config"
+check "no message contains the word 'failed'" 0 "$(grep -hE 'fail "|report "|unavailable "|write_entry "' "$W"/pkg/cmd/* | grep -ci failed)"
 
 # --- The gateway holds the saved port: another one can be chosen, and the first
 # one again at once, while the gateway still listens on it.
