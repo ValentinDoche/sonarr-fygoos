@@ -17,21 +17,20 @@ arch() {
 SONARR_BIN="${TRIM_APPDEST}/sonarr-$(arch)/bin/Sonarr"
 GATEWAY_BIN="${TRIM_APPDEST}/bin/gateway-$(arch)"
 
-# Print the PID of a component if it is running and really is our binary, even
-# if the file was replaced since (the kernel then adds " (deleted)" to its path).
-# When Sonarr restarts itself it gets a new PID, which it writes in its data folder.
+# Print the PIDs of a component, one per line: every process that runs our binary,
+# even if the file was replaced since (the kernel then adds " (deleted)" to its
+# path). No PID file: Sonarr changes PID when it restarts itself. It starts the
+# new process before the old one ends, and one look through /proc can miss both:
+# look twice before saying there is none.
 pid_of() {
-  local file pid exe
+  local exe pids
   case "$1" in
     sonarr)  exe="$SONARR_BIN" ;;
     gateway) exe="$GATEWAY_BIN" ;;
   esac
-  for file in "${TRIM_PKGVAR}/$1.pid" "$(data_dir)/$1.pid"; do
-    pid="$(head -n 1 "$file" 2>/dev/null | tr -d '[:space:]')"
-    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || continue
-    case "$(readlink "/proc/${pid}/exe" 2>/dev/null)" in
-      "$exe"|"$exe (deleted)") echo "$pid"; return 0 ;;
-    esac
+  for _ in 1 2; do
+    pids="$(find /proc/[0-9]*/exe -maxdepth 0 \( -lname "$exe" -o -lname "$exe (deleted)" \) -printf '%h\n' 2>/dev/null)"
+    [ -n "$pids" ] && { echo "${pids//\/proc\//}"; return 0; }
   done
   return 1
 }

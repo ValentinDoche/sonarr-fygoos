@@ -21,12 +21,12 @@ XML
   SONARR__UPDATE__MECHANISM=External SONARR__UPDATE__AUTOMATICALLY=false \
     nohup "$SONARR_BIN" -nobrowser -data="$data" \
     >> "${TRIM_PKGVAR}/sonarr.out" 2>&1 &
-  echo $! > "${TRIM_PKGVAR}/sonarr.pid"
+  local pid=$! # still bash or nohup for a moment: pid_of cannot see it yet
   local max="${SONARR_START_WAIT:-60}"
   [ "$max" -gt 0 ] 2>/dev/null || max=60
   for _ in $(seq 1 "$max"); do
     port_in_use "$SONARR_PORT" && return 0
-    kill -0 "$(cat "${TRIM_PKGVAR}/sonarr.pid")" 2>/dev/null || break
+    kill -0 "$pid" 2>/dev/null || break
     sleep 1
   done
   # Still alive: a long start (database migration, slow NAS). The gateway shows
@@ -43,28 +43,35 @@ start_gateway() {
     -csp enforce -csp-extra "worker-src 'self' blob:" \
     -theme -host-from-origin -unavailable "Sonarr is not answering yet. Reload in a minute. If it stays like this, stop and start Sonarr in the App Center." \
     >> "${TRIM_PKGVAR}/gateway.log" 2>&1 &
-  echo $! > "${TRIM_PKGVAR}/gateway.pid"
+  local pid=$!
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     [ -S "${TRIM_APPDEST}/app.sock" ] && pid_of gateway >/dev/null && return 0
-    kill -0 "$(cat "${TRIM_PKGVAR}/gateway.pid")" 2>/dev/null || break
+    kill -0 "$pid" 2>/dev/null || break
     sleep 1
   done
   fail "Sonarr cannot be opened: its gateway did not start. Stop and start Sonarr in the App Center. If it happens again, see ${TRIM_PKGVAR}/gateway.log."
 }
 
+# Stop every process of a component: SIGTERM each second until none is left, then
+# SIGKILL after 30 s. One SIGTERM is not enough: a Sonarr that has just started
+# misses it, and one that restarts itself still starts the next one.
 stop_one() {
-  local pid; pid="$(pid_of "$1")" || { rm -f "${TRIM_PKGVAR}/$1.pid"; return 0; }
-  kill -TERM "$pid"
-  for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
-  kill -KILL "$pid" 2>/dev/null && sleep 1
-  rm -f "${TRIM_PKGVAR}/$1.pid"
+  local i pids sig=TERM
+  for i in {1..35}; do
+    pids="$(pid_of "$1")" || return 0
+    [ "$i" -le 30 ] || sig=KILL
+    kill -"$sig" $pids 2>/dev/null
+    sleep 1
+  done
 }
 
 # Stop a component still running from a binary that an update replaced, so that
 # start launches the new one.
 stop_replaced() {
-  local pid; pid="$(pid_of "$1")" || return 0
-  case "$(readlink "/proc/${pid}/exe" 2>/dev/null)" in *" (deleted)") stop_one "$1" ;; esac
+  local pid
+  for pid in $(pid_of "$1"); do
+    case "$(readlink "/proc/${pid}/exe" 2>/dev/null)" in *" (deleted)") stop_one "$1"; return ;; esac
+  done
 }
 
 case "$1" in

@@ -22,23 +22,28 @@ wait_code() { # url: its HTTP code once it answers, 000 after 15 s
   for _ in {1..15}; do c="$(code "$1")"; [ "$c" = 000 ] || break; sleep 1; done
   echo "$c"
 }
+# PIDs of the processes that run a binary, replaced since or not, on one line.
+procs() { echo $(find /proc/[0-9]*/exe -maxdepth 0 \( -lname "$1" -o -lname "$1 (deleted)" \) -printf '%h\n' 2>/dev/null | cut -d/ -f3); }
 alive() { local p; for p in "$@"; do kill -0 "$p" 2>/dev/null && { echo yes; return; }; done; echo no; }
-# Another program that listens on a port: a copy of the gateway, which is not
-# our gateway for the scripts (they compare the path of the binary).
+# Another program that listens on a port: a copy of the gateway, in a file named
+# Sonarr like ours but elsewhere (the scripts compare the path of the binary).
 other_start() { # port
-  cp "$gw" "$W/other"
+  mkdir -p "$W/other/bin" && cp "$gw" "$W/other/bin/Sonarr"
   printf 'port_access=false\nport=%s\n' "$1" > "$W/other.settings"
-  "$W/other" -socket "$W/other.sock" -prefix /other -target 127.0.0.1:9 -settings "$W/other.settings" >/dev/null 2>&1 &
+  "$W/other/bin/Sonarr" -socket "$W/other.sock" -prefix /other -target 127.0.0.1:9 -settings "$W/other.settings" >/dev/null 2>&1 &
   other=$!
   check "another program listens on $1" 502 "$(wait_code "http://127.0.0.1:$1/other/")"
 }
 other_stop() { [ -z "$other" ] || { kill "$other"; wait "$other"; other=""; } 2>/dev/null; }
 cleanup() {
   other_stop
-  bash "$W/pkg/cmd/main" stop >/dev/null 2>&1
-  # A Sonarr that the scripts lost: stop it only if it runs from the test folder.
-  local pid; pid="$(listener 48989)"
-  if [ -n "$pid" ] && [[ "$(readlink "/proc/$pid/exe")" == "$W"/* ]]; then kill -KILL "$pid"; sleep 1; fi
+  # Everything that runs from the test folder, even what the scripts lost. Several
+  # looks: a Sonarr that restarts itself may still start the next one.
+  local pids
+  for _ in {1..10}; do
+    pids="$(procs "$W/*")"; [ -n "$pids" ] || break
+    kill -KILL $pids 2>/dev/null; sleep 1
+  done
   rm -rf "$W"
 }
 trap cleanup EXIT
@@ -65,7 +70,7 @@ check install_callback 0 "$(wizard_port=$PORT wizard_port_access=false cmd insta
 # --- Slow start and dead process: Sonarr's binary is replaced by a fake one.
 bin="$(. "$W/pkg/cmd/common"; echo "$SONARR_BIN")"
 gw="$(. "$W/pkg/cmd/common"; echo "$GATEWAY_BIN")"
-pids() { rpid="$(cat "$W/var/sonarr.pid")" gpid="$(cat "$W/var/gateway.pid")"; }
+pids() { rpid="$(procs "$bin")" gpid="$(procs "$gw")"; }
 mv "$bin" "$W/Sonarr.real"
 # Alive but never listening: a copy of bash that takes the place of the script,
 # so that /proc/<pid>/exe is the path of Sonarr's binary. Not a copy of sleep: a
@@ -82,6 +87,12 @@ check "slow start: status" 0 "$(cmd main status)"
 check "slow start: the gateway answers" 502 "$(sock "http://x$PREFIX/")"
 check "slow start: the page says what to do" 1 "$(curl -s -m 5 --unix-socket "$W/app/app.sock" "http://x$PREFIX/" | grep -c 'stop and start Sonarr in the App Center')"
 
+# A known API key in the first config.xml, written by main start: the restarts
+# below need the key that the running Sonarr has in memory.
+key=0123456789abcdef0123456789abcdef
+sed -i "s:</Config>:  <ApiKey>$key</ApiKey>\n&:" "$W/share/$SHARE/config.xml"
+check "first config.xml, with an API key" 1 "$(grep -A 9 '<UpdateMechanism>External<' "$W/share/$SHARE/config.xml" | grep -c "<ApiKey>$key<")"
+
 # Both binaries replaced while running: start must switch to the new ones.
 mv -f "$W/Sonarr.real" "$bin"
 cp -p "$gw" "$W/gateway.new" && mv -f "$W/gateway.new" "$gw"
@@ -93,7 +104,7 @@ pids
 check "replaced: new Sonarr runs" "$bin" "$(readlink "/proc/$rpid/exe")"
 check "replaced: new gateway runs" "$gw" "$(readlink "/proc/$gpid/exe")"
 check "healthy: start again" 0 "$(cmd main start)"
-check "healthy: not restarted" "$rpid $gpid" "$(cat "$W/var/sonarr.pid") $(cat "$W/var/gateway.pid")"
+check "healthy: not restarted" "$rpid $gpid" "$(procs "$bin") $(procs "$gw")"
 cp -p "$bin" "$W/Sonarr.real" && mv -f "$W/Sonarr.real" "$bin"
 check "replaced: stop" 0 "$(cmd main stop)"
 check "replaced: processes stopped" no "$(alive "$rpid" "$gpid")"
@@ -102,7 +113,7 @@ mv "$bin" "$W/Sonarr.real"
 printf '#!/bin/bash\nexit 1\n' > "$bin"; chmod 755 "$bin"
 check "dead process: start fails" 1 "$(SONARR_START_WAIT=3 cmd main start)"
 check "dead process: error message" 1 "$(grep -F "logs/sonarr.txt in the Sonarr shared folder" "$W/err" | grep -cF "$W/var/sonarr.out")"
-check "dead process: no gateway" no "$([ -e "$W/var/gateway.pid" ] && echo yes || echo no)"
+check "dead process: no gateway" "" "$(procs "$gw")"
 check "dead process: status" 3 "$(cmd main status)"
 mv -f "$W/Sonarr.real" "$bin"
 rm -f "$W/err"
@@ -168,29 +179,71 @@ for p in 1023 65536 80a; do refused "$p" "The port must be a number between 1024
 other_stop
 check "the first port answers" "$OK" "$(wait_code "http://127.0.0.1:$PORT$PREFIX/")"
 
-# --- Restart button of Sonarr: a new process takes over, with another PID.
-key="$(sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' "$W/share/$SHARE/config.xml")"
-old="$(listener 48989)" new=""
-check "restart through the API" "20[0-9]" "$(code -X POST -H "X-Api-Key: $key" "http://127.0.0.1:$PORT$PREFIX/api/v3/system/restart")"
-for _ in {1..90}; do new="$(listener 48989)"; [ -n "$new" ] && [ "$new" != "$old" ] && break; sleep 1; done
-check "restart: Sonarr has another PID" yes "$([ -n "$new" ] && [ "$new" != "$old" ] && echo yes || echo no)"
-check "restart: status" 0 "$(cmd main status)"
-check "restart: start" 0 "$(cmd main start)"
-check "restart: not started twice" "$new" "$(listener 48989)"
-check "restart: stop" 0 "$(cmd main stop)"
-check "restart: Sonarr stopped" no "$(alive "$old" "$new")"
-check "restart: start after stop" 0 "$(cmd main start)"
-check "restart: status after start" 0 "$(cmd main status)"
+# --- Restart button of Sonarr: it starts a new process, then ends. For a moment
+# there are two of them, then the new one is alone and does not listen yet.
+api() { code -H "X-Api-Key: $key" "${@:2}" "http://127.0.0.1:48989$PREFIX/api/v3/system/$1"; }
+restart() { # name: once Sonarr answers, ask it to restart. $old: its PID
+  for _ in {1..90}; do [ "$(api status)" = 200 ] && break; sleep 1; done
+  old="$(procs "$bin")"
+  check "$1: restart through the API" "20[0-9]" "$(api restart -X POST)"
+}
+wait_new() { # the PID on Sonarr's port, once it is not $old
+  local p
+  for _ in {1..90}; do p="$(listener 48989)"; [ -n "$p" ] && [ "$p" != "$old" ] && break; sleep 1; done
+  echo "$p"
+}
+none_left() { # name: no process of ours, now and 5 s later
+  check "$1: no process left" " " "$(procs "$bin") $(procs "$gw")"
+  sleep 5
+  check "$1: no process left, 5 s later" " " "$(procs "$bin") $(procs "$gw")"
+}
+
+# The new process is frozen before it listens, like on a very slow NAS.
+restart "frozen restart"
+new=""
+for _ in {1..1000}; do
+  for p in $(procs "$bin"); do [ "$p" = "$old" ] || new="$p"; done
+  [ -n "$new" ] && break
+done
+sleep 0.05 # a fork that has not launched the binary yet would block the old process
+kill -STOP "$new"
+for _ in {1..30}; do [ "$(alive "$old")" = no ] && break; sleep 0.5; done
+check "frozen restart: only the new process, which does not listen" "$new " "$(procs "$bin") $(listener 48989)"
+check "frozen restart: status" 0 "$(cmd main status)"
+check "frozen restart: start" 0 "$(cmd main start)"
+check "frozen restart: no other Sonarr started" "$new" "$(procs "$bin")"
+kill -CONT "$new"
+check "frozen restart: stop" 0 "$(cmd main stop)"
+none_left "frozen restart"
+
+# Stop, then start, at several moments of the restart.
+for t in 0 0.3 0.6; do
+  check "stop $t s after a restart: start before" 0 "$(cmd main start)"
+  restart "stop $t s after a restart"
+  sleep "$t"
+  check "stop $t s after a restart" 0 "$(cmd main stop)"
+  none_left "stop $t s after a restart"
+done
+check "start after stop" 0 "$(cmd main start)"
+for t in 0 0.3 0.6; do
+  restart "start $t s after a restart"
+  sleep "$t"
+  check "start $t s after a restart" 0 "$(cmd main start)"
+  new="$(wait_new)"
+  check "start $t s after a restart: Sonarr has another PID" yes "$([ -n "$new" ] && [ "$new" != "$old" ] && echo yes || echo no)"
+  check "start $t s after a restart: only one Sonarr" "$new" "$(procs "$bin")"
+  check "start $t s after a restart: status" 0 "$(cmd main status)"
+done
 
 # --- Another port: the gateway follows without a restart.
-gpid="$(cat "$W/var/gateway.pid")"
+gpid="$(procs "$gw")"
 check "port change" 0 "$(wizard_port=$PORT2 cmd config_callback)"
 check "port change: the new port answers" "$OK" "$(wait_code "http://127.0.0.1:$PORT2$PREFIX/")"
 check "port change: the old port is closed" 000 "$(code "http://127.0.0.1:$PORT$PREFIX/")"
 check "port change: same gateway" "$gpid" "$(listener "$PORT2")"
 
 # --- The gateway was killed: its socket is still there, and it cannot start.
-kill -KILL "$(cat "$W/var/gateway.pid")"; sleep 1
+kill -KILL "$gpid"; sleep 1
 check "dead gateway: socket left" yes "$([ -S "$W/app/app.sock" ] && echo yes || echo no)"
 mv "$gw" "$W/gateway.real"
 printf '#!/bin/bash\nexit 1\n' > "$gw"; chmod 755 "$gw"
@@ -203,23 +256,23 @@ check "dead gateway: socket answers again" "$OK" "$(sock "http://x$PREFIX/")"
 rm -f "$W/err"
 
 check "Sonarr's config.xml kept" "$key" "$(sed -n 's:.*<ApiKey>\(.*\)</ApiKey>.*:\1:p' "$W/share/$SHARE/config.xml")"
-rpid="$(listener 48989)" gpid="$(cat "$W/var/gateway.pid")"
+pids
 check stop 0 "$(cmd main stop)"
 check "both processes stopped" no "$(alive "$rpid" "$gpid")"
 check "status after stop" 3 "$(cmd main status)"
 check "socket removed" no "$([ -e "$W/app/app.sock" ] && echo yes || echo no)"
 
-# --- Sonarr's internal port taken by another program, PID files left from before
-# a restart of the NAS that now belong to another program.
+# --- Sonarr's internal port taken by another program, also named Sonarr. PID files
+# left by an older version of the package that now belong to it change nothing.
 other_start 48989
 check "internal port taken: start fails" 1 "$(cmd main start)"
 check "internal port taken: reason" "Port 48989 is taken by another app.*" "$(cat "$W/err")"
-check "internal port taken: nothing started" no "$([ -e "$W/var/sonarr.pid" ] || [ -e "$W/var/gateway.pid" ] && echo yes || echo no)"
+check "internal port taken: nothing started" " " "$(procs "$bin") $(procs "$gw")"
 rm -f "$W/err"
 echo "$other" | tee "$W/var/sonarr.pid" "$W/share/$SHARE/sonarr.pid" > "$W/var/gateway.pid"
-check "PID of another program: status" 3 "$(cmd main status)"
-check "PID of another program: stop" 0 "$(cmd main stop)"
-check "PID of another program: left alone" yes "$(alive "$other")"
+check "another Sonarr: status" 3 "$(cmd main status)"
+check "another Sonarr: stop" 0 "$(cmd main stop)"
+check "another Sonarr: left alone" yes "$(alive "$other")"
 other_stop
 
 # --- Upgrade: the new package brings its own desktop entry.
