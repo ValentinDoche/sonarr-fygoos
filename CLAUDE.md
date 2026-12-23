@@ -30,9 +30,9 @@ Sonarr packaged for FygoOS (fnOS), native, no Docker. Repo https://github.com/Va
 
 - Sonarr listens on `127.0.0.1:48989` with URL base `/app/sonarr`. The gateway (gateway-fygoos command, pinned in `src/go.mod`, v1.2.0) listens on `${TRIM_APPDEST}/app.sock` and on the chosen port (default 8989): `127.0.0.1` when External access is off, all addresses otherwise. Settings re-read every 5 s.
 - Gateway flags: `-theme`, `-host-from-origin` (FygoOS drops its port from `Host`, and the login redirect would lose it), `-csp enforce -csp-extra "worker-src 'self' blob:"`, `-unavailable "Sonarr is not answering yet. Reload in a minute. If it stays like this, stop and start Sonarr in the App Center."`.
-- `$TRIM_PKGVAR/settings`: `port_access=`, `port=`, `open_mode=window|tab`, written by `write_settings` (`cmd/common`) from `install_callback` and `config_callback`. Port checked: 1024-65535, not 48989, refused only when another program holds it (`port_taken` looks for our gateway's PID in `ss -p`). A port missing from the form keeps the saved one.
-- `write_entry` rewrites `${TRIM_APPDEST}/ui/config`: gateway iframe (`gatewayPrefix=/app/sonarr`, `gatewaySocket=app.sock`) or, with External access + `open_mode=tab`, `"type":"url","protocol":"http","port":"<port>","url":"/app/sonarr/"`. `upgrade_callback` calls it again.
-- `safe_write` (temp file + `mv -f`, refuses symlinks) for `settings`, `ui/config` and the first `config.xml`. Not for the PID files, written with a plain `echo >`, nor for `gateway.log` and `sonarr.out`, appended to after `drop_symlinks`.
+- `$TRIM_PKGVAR/settings`: `port_access=`, `port=`, `open_mode=window|tab`, written by `write_settings` (`cmd/common`) from `install_callback` and `config_callback`. Port checked: 1024-65535, not 48989, refused as soon as one listener on it, on any address, is not our gateway (`port_taken` looks for its PID in `ss -p`). A port missing from the form keeps the saved one.
+- `write_entry` rewrites `${TRIM_APPDEST}/ui/config`: gateway iframe (`gatewayPrefix=/app/sonarr`, `gatewaySocket=app.sock`) or, with External access + `open_mode=tab`, `"type":"url","protocol":"http","port":"<port>","url":"/app/sonarr/"`. `upgrade_callback` calls it again, after stopping (`stop_replaced`) what still runs a replaced binary; an app already restarted with the installed one is left alone.
+- `safe_write` (temp file + `mv -f`, refuses symlinks) for `settings`, `ui/config` and the first `config.xml`. Not for `gateway.log` and `sonarr.out`, appended to after `drop_symlinks`.
 - Admin-only desktop entry (`allUsers:false`, `accessPerm:readonly`).
 
 ## Forms
@@ -49,6 +49,7 @@ Sonarr packaged for FygoOS (fnOS), native, no Docker. Repo https://github.com/Va
   - switch `wizard_port_access` "External access": "Lets other devices on your network open Sonarr at the NAS address followed by this port."
   - radio `wizard_open_mode` "Desktop icon opens" ("FygoOS window", "New browser tab"): "New browser tab only works with External access on."
 - `wizard/uninstall`: radio `wizard_delete_data` "Sonarr data", "Keep it for a future reinstall" (default) or "Delete it (cannot be undone)": "Deleting empties the Sonarr shared folder: settings, database, backups and any file you put in it. Episodes in other folders are kept."
+- `uninstall_callback` first stops the gateway and Sonarr, whatever the choice: a Sonarr still alive creates `logs/` again after the deletion.
 - Delete empties the whole `Sonarr` shared folder and `TRIM_PKGVAR`. `uninstall_callback` resolves the paths first and only empties folders in `/vol*` or `/var/apps` named `Sonarr` (share), `sonarr` or `sonarr/var` (`TRIM_PKGVAR`); a refusal or a failed deletion goes to `TRIM_TEMP_LOGFILE`, exit code 0.
 - No form text contains the word "failed": the FygoOS test reads it as a failed install.
 - Short plain helpText, no HTML entities, no over-explaining.
@@ -56,7 +57,7 @@ Sonarr packaged for FygoOS (fnOS), native, no Docker. Repo https://github.com/Va
 ## Data
 
 - Shared folder `Sonarr` (`config/resource` `data-share`, rw for `sonarr`): `config.xml`, `sonarr.db`, logs, backups, MediaCover. `data_dir` splits `TRIM_DATA_SHARE_PATHS` with `IFS=: read -ra`, strips a trailing slash, takes the first existing folder named `Sonarr`, then tries `/var/apps/sonarr/shares/Sonarr` and `share/Sonarr`, falls back to `TRIM_PKGVAR`.
-- `TRIM_PKGVAR`: `settings`, PID files, `gateway.log`, `sonarr.out`.
+- `TRIM_PKGVAR`: `settings`, `gateway.log`, `sonarr.out`. The `*.pid` files left by versions up to 4.0.20-3 are not used.
 - `disable_authorization_path=false`: Sonarr reads and writes the user's TV and download folders (access granted in System Settings → Apps → Sonarr → Accessible files).
 
 ## Build
@@ -72,7 +73,7 @@ Output `dist/sonarr.fpk` (~200 MB). `tools/fixperms.py` sets root owner, 0755 fo
 ## Tests
 
 - `tests/integration.sh [fpk]` (default `dist/sonarr.fpk`; `APP=sonarr PREFIX=/app/sonarr PORT=18989 SHARE=Sonarr OK="200|302"`). Run it in WSL before tagging, from the repo folder: `wsl -d Debian -- bash tests/integration.sh`. CI runs it too.
-- Also covers slow start, replaced binaries, restart through the API, a dead gateway, refused ports, port change, upgrade and uninstall. Deletion is tested on a copy of `uninstall_callback` whose allowed paths are moved to the test folder with `sed`. Ports used: 18989, 18990, 18991, 48989.
+- Also covers slow start, replaced binaries, stop and start during a restart through the API (one with the new process frozen by SIGSTOP), another program named Sonarr, a dead gateway, refused ports, a port shared with a program on the LAN address, port change, upgrade and uninstall, both also with Sonarr running. It finds the processes by their binary and ends all those of the test folder. Needs `perl`. About 2 min 30. Deletion is tested on a copy of `uninstall_callback` whose allowed paths are moved to the test folder with `sed`. Ports used: 18989, 18990, 18991, 48989.
 - CI runs `tests/integration.sh` on x86-64 and on a native ARM64 runner (`ubuntu-24.04-arm`, job `test-arm64` in `release.yml`); both must pass before a release.
 - Manual checks: `/app/sonarr/api/v3/system/status` (API key from `config.xml`) shows `urlBase: /app/sonarr`, `packageUpdateMechanism: external`; `ss -ltn` shows Sonarr on `127.0.0.1:48989` only.
 - CSP: test pages in headless Chrome from Windows on the WSL port, first with `-csp report`, and look for `csp` lines in `gateway.log`.
@@ -85,8 +86,9 @@ Written for the person who installs the app: plain words, one idea per point, wh
 
 ## Project specifics
 
-- **Layout**: one package with both runtimes, `app/sonarr-{arm64,amd64}/bin/` (the release's `Sonarr/` folder renamed) and `app/sonarr-<arch>/package_info`, gateways `app/bin/gateway-{arm64,amd64}`. `cmd/common` picks with `arch()` (`uname -m`); `pid_of` checks `/proc/<pid>/exe` against the right binary, also when an update replaced it (` (deleted)`); `start` then stops the old process and launches the new binary.
-- **Restart button**: Sonarr starts a new process and writes its PID in `<data dir>/sonarr.pid`; `pid_of` reads `TRIM_PKGVAR/sonarr.pid`, then that file. For a few seconds in between, status says stopped.
+- **Layout**: one package with both runtimes, `app/sonarr-{arm64,amd64}/bin/` (the release's `Sonarr/` folder renamed) and `app/sonarr-<arch>/package_info`, gateways `app/bin/gateway-{arm64,amd64}`. `cmd/common` picks with `arch()` (`uname -m`); `start` stops a process whose binary was replaced by an update, then launches the new one.
+- **Processes**: no PID file. `pid_of` prints the PIDs of every process whose `/proc/<pid>/exe` is our binary, also when an update replaced it (` (deleted)`), and looks twice before saying there is none. Never by name or port: only our binary may get a signal. `stop_one` sends SIGTERM every second until none is left, then SIGKILL after 30 s (35 s at most per component, 2 to 4 s in practice).
+- **Restart button**: Sonarr starts its successor before it exits, so one of our processes always exists and status stays "running"; port 48989 is closed for about 1.6 s. A `stop` or `start` at that moment is safe. Sonarr's own `<data dir>/sonarr.pid` is not read: it is late.
 - **Slow start**: after 60 s (`SONARR_START_WAIT`, for the tests) start succeeds if Sonarr is still alive; the wait fails only if the process died.
 - **Runs from a folder named `bin`**: Sonarr reads `../package_info` only then, which sets the external update mechanism and the package version shown in System → Status.
 - **Env vars** (prefix `SONARR__`: `SONARR__LOG__CONSOLEFORMAT` and the `Sonarr:Server`, `Sonarr:App`, `Sonarr:Update` sections in the binaries; port, bind address and URL base verified at runtime, they are not written to `config.xml`): `SONARR__SERVER__BINDADDRESS=127.0.0.1`, `SONARR__SERVER__PORT=48989`, `SONARR__SERVER__URLBASE=/app/sonarr`, `SONARR__APP__LAUNCHBROWSER=false`, `SONARR__UPDATE__MECHANISM=External`, `SONARR__UPDATE__AUTOMATICALLY=false`. Started with `-nobrowser -data=<share>`.
