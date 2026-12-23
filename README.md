@@ -34,10 +34,10 @@ Sonarr does not download anything by itself. You also need:
 Then:
 
 1. Download `sonarr.fpk` (about 200 MB) from the [latest release](../../releases/latest).
-2. In FygoOS, open **App Center → Manual Install**, pick the file and accept the warning, shown because the package is not signed.
+2. In FygoOS, open **App Center → Manual Install**, select **Upload from Computer**, pick the file and accept the warning, shown because the package is not signed.
 3. In the install form, keep the default values and select **Next**.
-4. In **System Settings → Apps → Sonarr**, open **Accessible files** and give Sonarr access to your series and download folders.
-5. Open **Sonarr** from the desktop and set up a login, then add your series folder in **Settings → Media Management** and your download client in **Settings → Download Clients**.
+4. In **System Settings → Apps → Sonarr**, open **Accessible files** and give Sonarr access to your TV and download folders.
+5. Open **Sonarr** from the desktop and set up a login, then add your TV folder in **Settings → Media Management** and your download client in **Settings → Download Clients**.
 
 <table>
   <tr>
@@ -57,7 +57,7 @@ After the install, only FygoOS administrators can open Sonarr, from the desktop.
 To open it from other devices:
 
 1. Set up your Sonarr login first, if you have not done it yet.
-2. In **System Settings → Apps → Sonarr**, open **Settings**, select **Edit** and turn on **External access**.
+2. In **System Settings → Apps → Sonarr**, open **Settings**, select **Edit**, turn on **External access** and save.
 3. On the other device, go to `http://<NAS IP>:8989`, for example `http://192.168.1.20:8989`, and sign in to Sonarr.
 
 | | External access off | External access on |
@@ -79,7 +79,7 @@ To open it from other devices:
 
 ### Other settings
 
-You find these in **System Settings → Apps → Sonarr** too, under **Settings → Edit**:
+You find these in **System Settings → Apps → Sonarr** too, under **Settings → Edit**. Save after a change:
 
 - **Port**: 8989 by default. Change it if another app already uses it.
 - **Desktop icon opens**: a FygoOS window, or a new browser tab. The tab only works with External access on.
