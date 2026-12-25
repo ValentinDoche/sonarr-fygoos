@@ -1,5 +1,5 @@
 appname=sonarr
-version=4.0.20-5
+version=4.0.20-6
 display_name=Sonarr
 desc=<p>Finds new episodes of your TV shows, sends them to your download client and sorts them into your library.</p><p><br><a href="https://github.com/ValentinDoche/sonarr-fygoos">Package repository</a></p>
 source=thirdparty
@@ -13,4 +13,4 @@ desktop_applaunchname=sonarr.main
 checkport=false
 ctl_stop=true
 disable_authorization_path=false
-changelog=Security update of the shared gateway, v1.2.1 (changes: https://github.com/ValentinDoche/gateway-fygoos/compare/v1.2.0...v1.2.1).
+changelog=The "New browser tab" choice is removed: the icon always opens the FygoOS window. An update keeps your settings as they are. Shared gateway updated to v1.4.1.

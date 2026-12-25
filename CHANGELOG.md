@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.0.20-6
+
+Sonarr 4.0.20.3014 ([upstream release notes](https://github.com/Sonarr/Sonarr/releases/tag/v4.0.20.3014)).
+
+### Fixes
+
+- The "Desktop icon opens" choice, with its "New browser tab" option, is removed for now because FygoOS kept opening a window. The desktop icon always opens Sonarr in the FygoOS window. ([9fee69b](https://github.com/ValentinDoche/sonarr-fygoos/commit/9fee69b), [6bbf0b3](https://github.com/ValentinDoche/sonarr-fygoos/commit/6bbf0b3))
+- An update leaves the settings untouched: the port and External access stay as they are. ([c31aa6a](https://github.com/ValentinDoche/sonarr-fygoos/commit/c31aa6a))
+- Starting with the updates that follow this version, data is never deleted during an update. ([c9913ca](https://github.com/ValentinDoche/sonarr-fygoos/commit/c9913ca))
+- README corrections: the desktop icon, how to change the port, and the address that other apps and a browser use. ([e893f54](https://github.com/ValentinDoche/sonarr-fygoos/commit/e893f54), [3853aa9](https://github.com/ValentinDoche/sonarr-fygoos/commit/3853aa9), [22c3b28](https://github.com/ValentinDoche/sonarr-fygoos/commit/22c3b28))
+
+### Core
+
+- Shared gateway gateway-fygoos v1.4.1 (4.0.20-5 had v1.2.1). Its new option for a short address, without `/app/sonarr`, is not turned on. ([295283e](https://github.com/ValentinDoche/sonarr-fygoos/commit/295283e), [de39219](https://github.com/ValentinDoche/sonarr-fygoos/commit/de39219))
+- In a browser, the page shown until Sonarr answers now reloads by itself (gateway-fygoos v1.3.0). ([295283e](https://github.com/ValentinDoche/sonarr-fygoos/commit/295283e))
+
 ## 4.0.20-5
 
 Sonarr 4.0.20.3014 ([upstream release notes](https://github.com/Sonarr/Sonarr/releases/tag/v4.0.20.3014)).
