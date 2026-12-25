@@ -35,6 +35,10 @@ empty_dir() { # var or share, path
 stop_one gateway
 stop_one sonarr
 
+# FygoOS also runs this script of the old package during an upgrade: the new
+# version needs the data, whatever the form says.
+[ "${TRIM_APP_STATUS:-}" = "UPGRADE" ] && exit 0
+
 if [ "${wizard_delete_data:-false}" = "true" ]; then
   data="$(data_dir)"
   empty_dir var "${TRIM_PKGVAR}"

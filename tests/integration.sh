@@ -398,8 +398,19 @@ for keep in false "" yes; do
   check "uninstall, keep ('$keep')" "0 0" "$(uninstall "$keep" "$UVAR" "$USHARE")"
   check "data kept" "1 5 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
 done
+# An upgrade runs this script too: it stops Sonarr but never deletes anything.
 uninstall_setup
-check "uninstall, delete" "0 0" "$(uninstall true "$UVAR" "$USHARE")"
+kept="$(cd "$U" && find vol1 home -type f -print0 | sort -z | xargs -0 sha256sum)"
+check "upgrade, delete ignored" "0 0" "$(uninstall true "$UVAR" "$USHARE" TRIM_APP_STATUS=UPGRADE)"
+check "upgrade: data kept" "1 5 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
+check "upgrade: files unchanged" yes "$([ "$(cd "$U" && find vol1 home -type f -print0 | sort -z | xargs -0 sha256sum)" = "$kept" ] && echo yes || echo no)"
+rm "$USHARE/sonarr.db" "$USHARE/tv" && cp "$W/var/settings" "$UVAR/settings"
+check "upgrade while Sonarr runs: start" 0 "$(TRIM_PKGVAR="$UVAR" TRIM_DATA_SHARE_PATHS="$USHARE" cmd main start)"
+check "upgrade while Sonarr runs, delete ignored" "0 0" "$(uninstall true "$UVAR" "$USHARE" TRIM_APP_STATUS=UPGRADE)"
+none_left "upgrade while Sonarr runs"
+check "upgrade while Sonarr runs: data kept" yes "$([ -s "$USHARE/sonarr.db" ] && [ -s "$USHARE/config.xml" ] && [ -s "$UVAR/settings" ] && echo yes || echo no)"
+uninstall_setup
+check "uninstall, delete" "0 0" "$(uninstall true "$UVAR" "$USHARE" TRIM_APP_STATUS=UNINSTALL)"
 check "data deleted, episodes elsewhere kept" "0 0 3" "$(left "$UVAR") $(left "$USHARE") $(tv)"
 # Sonarr still runs on that data: it would create its folders again.
 uninstall_setup
