@@ -77,11 +77,9 @@ To open it from other devices:
   </tr>
 </table>
 
-### Other settings
+### Changing the port
 
-You find this one in **System Settings → Apps → Sonarr** too, under **Settings → Edit**. Save after a change:
-
-- **Port**: 8989 by default. Change it if another app already uses it.
+If another app already uses port 8989, open **Settings** in **System Settings → Apps → Sonarr**, select **Edit**, enter another port and save.
 
 ### Connecting Prowlarr
 
@@ -145,7 +143,7 @@ Two programs run on the NAS:
 Sonarr's URL base is `/app/sonarr`, the path FygoOS uses for its window. On port 8989:
 
 - **Prowlarr and other apps** do not need this path: enter `http://127.0.0.1:8989`. The gateway adds `/app/sonarr` to the requests it passes to Sonarr, so `/ping` and `/api/v3/...` answer as they are.
-- **In a browser**, `http://<NAS IP>:8989` redirects you, and the address bar then shows `/app/sonarr/...` after the port. This is normal.
+- **In a browser**, once you have set up a login, `http://<NAS IP>:8989` redirects to Sonarr's login page, and the address bar then shows `/app/sonarr/...` after the port. This is normal.
 
 A GitHub workflow checks for new Sonarr versions several times a day and opens an issue for the maintainer.
 
