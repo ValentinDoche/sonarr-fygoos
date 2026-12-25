@@ -79,10 +79,9 @@ To open it from other devices:
 
 ### Other settings
 
-You find these in **System Settings → Apps → Sonarr** too, under **Settings → Edit**. Save after a change:
+You find this one in **System Settings → Apps → Sonarr** too, under **Settings → Edit**. Save after a change:
 
 - **Port**: 8989 by default. Change it if another app already uses it.
-- **Desktop icon opens**: a FygoOS window, or a new browser tab. The tab only works with External access on.
 
 ### Connecting Prowlarr
 
@@ -101,7 +100,7 @@ If Prowlarr runs in Docker, turn on **External access** for Sonarr and use the I
 ### Security
 
 - Port 8989 uses HTTP, without encryption. To use Sonarr from the internet, put a reverse proxy with HTTPS in front of it.
-- The FygoOS window shares its address with FygoOS, so a security flaw in Sonarr could reach your FygoOS session. Sonarr also shows content from other sites (indexers, series information). The package blocks injected scripts to reduce this risk. Opening Sonarr in a new browser tab, which needs External access on, reduces it further.
+- The FygoOS window shares its address with FygoOS, so a security flaw in Sonarr could reach your FygoOS session. Sonarr also shows content from other sites (indexers, series information). The package blocks injected scripts to reduce this risk.
 - The `Sonarr` shared folder contains Sonarr's API key and database. Only share it with people you trust.
 
 ## Updates
