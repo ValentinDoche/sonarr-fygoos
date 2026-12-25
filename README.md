@@ -142,7 +142,10 @@ Two programs run on the NAS:
 1. **Sonarr**, on port 48989. This port only answers on the NAS itself, even with External access on.
 2. **The gateway** ([gateway-fygoos](https://github.com/ValentinDoche/gateway-fygoos)), which receives the visits from the FygoOS window and from the Sonarr port, and passes them to Sonarr.
 
-FygoOS serves the app under `/app/sonarr`, which is set as Sonarr's URL base. On port 8989, the gateway adds `/app/sonarr` by itself.
+Sonarr's URL base is `/app/sonarr`, the path FygoOS uses for its window. On port 8989:
+
+- **Prowlarr and other apps** do not need this path: enter `http://127.0.0.1:8989`. The gateway adds `/app/sonarr` to the requests it passes to Sonarr, so `/ping` and `/api/v3/...` answer as they are.
+- **In a browser**, `http://<NAS IP>:8989` redirects you, and the address bar then shows `/app/sonarr/...` after the port. This is normal.
 
 A GitHub workflow checks for new Sonarr versions several times a day and opens an issue for the maintainer.
 
