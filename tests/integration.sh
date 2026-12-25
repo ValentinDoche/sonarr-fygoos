@@ -317,15 +317,27 @@ old_tab() {
 }
 JSON
 }
-old_tab
-cp "$W/entry.tab" "$W/app/ui/config"
-check "upgrade, tab mode" 0 "$(cmd upgrade_callback)"
-check "upgrade, tab mode: the package's entry is back" package "$(entry)"
+# The scripts of an upgrade that write, in the order of FygoOS: install_callback runs
+# too. The settings must not change by a single byte.
+upgrade() { # name, [VAR=value...]
+  old_tab
+  cp "$W/var/settings" "$W/settings.old"
+  cp "$W/entry.tab" "$W/app/ui/config"
+  check "$1: install_callback, upgrade_callback" "0 0" "$(export TRIM_APP_STATUS=UPGRADE "${@:2}"; echo "$(cmd install_callback) $(cmd upgrade_callback)")"
+  check "$1: settings unchanged" yes "$(cmp -s "$W/settings.old" "$W/var/settings" && echo yes || echo no)"
+  check "$1: the package's entry is back" package "$(entry)"
+}
+upgrade "upgrade, tab mode, values of the old form" wizard_port=$PORT2 wizard_port_access=true wizard_open_mode=tab
+upgrade "upgrade, tab mode, other values" wizard_port=$PORT wizard_port_access=false
+upgrade "upgrade, tab mode"
 sleep 6
 check "upgrade, tab mode: port and External access kept" "$OK" "$(code "http://$lan:$PORT2$PREFIX/")"
 check "upgrade, tab mode: saving without a port keeps it" 0 "$(wizard_port_access=true cmd config_callback)"
 check "upgrade, tab mode: open_mode dropped by the save" "port_access=true port=$PORT2 " "$(saved)"
 check "upgrade, tab mode: the save leaves the entry alone" package "$(entry)"
+rm "$W/var/settings"
+check "upgrade, no settings file" 0 "$(TRIM_APP_STATUS=UPGRADE wizard_port=$PORT2 cmd install_callback)"
+check "upgrade, no settings file: created" "port_access=false port=$PORT2 " "$(saved)"
 check "upgrade, package's entry" 0 "$(cmd upgrade_callback)"
 check "upgrade, package's entry: kept" package "$(entry)"
 rm "$W/app/ui/config" && ln -s "$W/entry.tab" "$W/app/ui/config" && cp "$W/entry.tab" "$W/entry.bak"
