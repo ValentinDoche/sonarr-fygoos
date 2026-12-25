@@ -59,11 +59,14 @@ lan="$(hostname -I | awk '{print $1}')"
 cmd() { bash "$W/pkg/cmd/$1" "${@:2}" >/dev/null 2>&1; echo $?; }
 
 saved() { tr '\n' ' ' < "$W/var/settings"; }
-entry() { grep -oE '"(type|port)": "[^"]*"' "$W/app/ui/config" | tr -d '"' | tr '\n' ' '; }
+entry() { cmp -s "$W/entry.package" "$W/app/ui/config" && echo package || echo changed; }
 
 cp "$W/app/ui/config" "$W/entry.package"
 check "no CRLF in cmd/*" 0 "$(grep -l $'\r' "$W"/pkg/cmd/* | wc -l)"
 check "cmd/main is executable" yes "$([ -x "$W/pkg/cmd/main" ] && echo yes || echo no)"
+
+check "the package's desktop entry is a window" 1 "$(grep -c '"type": "iframe"' "$W/entry.package")"
+check "settings form: port and External access only" "wizard_port wizard_port_access " "$(grep -o '"field": "[^"]*"' "$W/pkg/wizard/config" | cut -d'"' -f4 | tr '\n' ' ')"
 
 check install_callback 0 "$(wizard_port=$PORT wizard_port_access=false cmd install_callback)"
 
@@ -126,17 +129,16 @@ check "localhost port answers" "$OK" "$(wait_code "http://127.0.0.1:$PORT$PREFIX
 check "Sonarr listens on localhost only" "127.0.0.1:48989" "$(ss -Hltn "( sport = :48989 )" | awk '{print $4}')"
 check "LAN blocked" 000 "$(code "http://$lan:$PORT$PREFIX/")"
 check "CSP header" 1 "$(curl -s -m 5 -o /dev/null -D - -H 'Accept: text/html' --unix-socket "$W/app/app.sock" "http://x$PREFIX/" | grep -ci '^content-security-policy:')"
-check "desktop entry is a window" 1 "$(grep -c '"type": "iframe"' "$W/app/ui/config")"
+check "desktop entry after the install" package "$(entry)"
 
-check "External access on" 0 "$(wizard_port=$PORT wizard_port_access=true wizard_open_mode=tab cmd config_callback)"
+check "External access on" 0 "$(wizard_port=$PORT wizard_port_access=true cmd config_callback)"
 sleep 6
 check "LAN open" "$OK" "$(code "http://$lan:$PORT$PREFIX/")"
-check "desktop entry is a tab" 1 "$(grep -c '"type": "url"' "$W/app/ui/config")"
+check "desktop entry with External access on" package "$(entry)"
 
-check "External access off" 0 "$(wizard_port=$PORT wizard_port_access=false wizard_open_mode=tab cmd config_callback)"
+check "External access off" 0 "$(wizard_port=$PORT wizard_port_access=false cmd config_callback)"
 sleep 6
 check "LAN closed again" 000 "$(code "http://$lan:$PORT$PREFIX/")"
-check "desktop entry back to window" 1 "$(grep -c '"type": "iframe"' "$W/app/ui/config")"
 
 check "port missing from the form" 0 "$(cmd config_callback)"
 check "saved port kept" "$PORT" "$(sed -n 's/^port=//p' "$W/var/settings")"
@@ -147,14 +149,7 @@ check "symlinked settings refused" 1 "$(wizard_port=$PORT cmd config_callback)"
 check "symlink target untouched" keep "$(cat "$W/target")"
 rm -f "$W/var/settings" && mv "$W/settings.bak" "$W/var/settings"
 
-# --- The desktop entry cannot be written: the settings are saved, the user knows.
-mv "$W/app/ui/config" "$W/entry.bak" && ln -s "$W/target" "$W/app/ui/config"
-check "desktop entry not writable" 1 "$(wizard_port=$PORT cmd config_callback)"
-check "desktop entry not writable: message" "Settings saved, but the desktop icon could not be updated\\. Check that .*, then save again in System Settings, Apps, Sonarr\\." "$(cat "$W/err")"
-check "desktop entry not writable, upgrade" 1 "$(cmd upgrade_callback)"
-check "desktop entry not writable, upgrade: message" "The desktop icon could not be updated\\. Open System Settings, Apps, Sonarr, Settings, select Edit and save again\\." "$(cat "$W/err")"
-rm -f "$W/err" "$W/app/ui/config" && mv "$W/entry.bak" "$W/app/ui/config"
-check "no message contains the word 'failed'" 0 "$(grep -hE 'fail "|report "|unavailable "|write_entry "' "$W"/pkg/cmd/* | grep -ci failed)"
+check "no message contains the word 'failed'" 0 "$(grep -hE 'fail "|report "|unavailable "' "$W"/pkg/cmd/* | grep -ci failed)"
 
 # --- The gateway holds the saved port: another one can be chosen, and the first
 # one again at once, while the gateway still listens on it.
@@ -171,7 +166,7 @@ rm -f "$W/err"
 # Refused ports: the reason is given, nothing is saved.
 before="$(saved)"
 refused() { # port, error message
-  check "port '$1' refused" 1 "$(wizard_port="$1" wizard_port_access=true wizard_open_mode=tab cmd config_callback)"
+  check "port '$1' refused" 1 "$(wizard_port="$1" wizard_port_access=true cmd config_callback)"
   check "port '$1': reason" "$2" "$(cat "$W/err")"
   check "port '$1': settings kept" "$before" "$(saved)"
   rm -f "$W/err"
@@ -303,22 +298,40 @@ check "upgrade, healthy app" 0 "$(cmd upgrade_callback)"
 check "upgrade: healthy app not restarted" "$rpid $gpid" "$(procs "$bin") $(procs "$gw")"
 check "upgrade: healthy app, status" 0 "$(cmd main status)"
 
-# --- Upgrade: the new package brings its own desktop entry.
-check "tab mode saved" 0 "$(wizard_port=$PORT2 wizard_port_access=true wizard_open_mode=tab cmd config_callback)"
-cp "$W/app/ui/config" "$W/entry.tab"
-cp "$W/entry.package" "$W/app/ui/config"
-check "upgrade, tab" 0 "$(cmd upgrade_callback)"
-check "upgrade: the entry is a tab again" "type: url port: $PORT2 " "$(entry)"
-# From a tab entry, to see that it is really rewritten.
-check "window mode saved" 0 "$(wizard_port=$PORT2 wizard_port_access=true wizard_open_mode=window cmd config_callback)"
+# --- Upgrade from 4.0.20-5 or older with the desktop icon set to a new browser tab:
+# open_mode in the settings and, if FygoOS kept the file, a url entry in ui/config.
+# Same text as what write_entry wrote in these versions.
+old_tab() {
+  printf 'port_access=true\nport=%s\nopen_mode=tab\n' "$PORT2" > "$W/var/settings"
+  cat > "$W/entry.tab" <<JSON
+{
+  ".url": {
+    "sonarr.main": {
+      "title": "Sonarr",
+      "icon": "images/icon_{0}.png",
+      "type": "url", "protocol": "http", "port": "$PORT2", "url": "/app/sonarr/",
+      "allUsers": false,
+      "control": { "accessPerm": "readonly" }
+    }
+  }
+}
+JSON
+}
+old_tab
 cp "$W/entry.tab" "$W/app/ui/config"
-check "upgrade, window" 0 "$(cmd upgrade_callback)"
-check "upgrade: the entry is a window again" "type: iframe " "$(entry)"
-mv "$W/var/settings" "$W/settings.bak"
-cp "$W/entry.package" "$W/app/ui/config"
-check "upgrade, no settings" 0 "$(cmd upgrade_callback)"
-check "upgrade: the package's entry is kept" same "$(cmp -s "$W/entry.package" "$W/app/ui/config" && echo same || echo changed)"
-mv "$W/settings.bak" "$W/var/settings"
+check "upgrade, tab mode" 0 "$(cmd upgrade_callback)"
+check "upgrade, tab mode: the package's entry is back" package "$(entry)"
+sleep 6
+check "upgrade, tab mode: port and External access kept" "$OK" "$(code "http://$lan:$PORT2$PREFIX/")"
+check "upgrade, tab mode: saving without a port keeps it" 0 "$(wizard_port_access=true cmd config_callback)"
+check "upgrade, tab mode: open_mode dropped by the save" "port_access=true port=$PORT2 " "$(saved)"
+check "upgrade, tab mode: the save leaves the entry alone" package "$(entry)"
+check "upgrade, package's entry" 0 "$(cmd upgrade_callback)"
+check "upgrade, package's entry: kept" package "$(entry)"
+rm "$W/app/ui/config" && ln -s "$W/entry.tab" "$W/app/ui/config" && cp "$W/entry.tab" "$W/entry.bak"
+check "upgrade, symlinked entry" 0 "$(cmd upgrade_callback)"
+check "upgrade, symlinked entry: target untouched" same "$(cmp -s "$W/entry.tab" "$W/entry.bak" && echo same || echo changed)"
+rm "$W/app/ui/config" && cp "$W/entry.package" "$W/app/ui/config"
 
 # --- Uninstall while Sonarr runs: it is stopped, also when the data is kept.
 check "uninstall, app running" 0 "$(wizard_delete_data=false cmd uninstall_callback)"

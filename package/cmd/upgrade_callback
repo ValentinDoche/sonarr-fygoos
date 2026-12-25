@@ -4,6 +4,12 @@
 # old binary and holds the port.
 stop_replaced gateway
 stop_replaced sonarr
-# A new package brings the default desktop entry: restore the user's choice.
-[ -f "${SETTINGS}" ] && write_entry
+# Up to 4.0.20-5 the desktop icon could be set to a new browser tab, written in
+# ui/config. If FygoOS kept that file, put back the entry of the package. Not worth
+# failing the upgrade: FygoOS does not read the file to open the icon.
+ui="${TRIM_APPDEST}/ui/config"
+if grep -q '"type": "url"' "$ui" 2>/dev/null; then
+  entry="$(sed 's|"type": "url", "protocol": "http", "port": "[0-9]*",|"type": "iframe",\n      "protocol": "",\n      "gatewayPrefix": "/app/sonarr",\n      "gatewaySocket": "app.sock",\n     |' "$ui")" \
+    && safe_write "$ui" <<< "$entry"
+fi
 exit 0
